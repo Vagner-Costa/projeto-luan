@@ -1,0 +1,221 @@
+﻿<div class="mobile-app" id="top">
+  <div class="site-intro-overlay" id="siteIntroOverlay" aria-live="polite">
+    <div class="site-intro-scene" id="siteIntroScene">
+      <div class="country-select intro-country-select" id="introCountrySelect">
+        <div class="country-select-label" id="introCountrySelectLabel">País/Country</div>
+        <div class="country-control-row">
+          <button class="country-search" id="introCountrySearch" type="button">
+            Brasil
+          </button>
+          <button class="language-reset-btn" id="introLanguageResetBtn" type="button">EN</button>
+        </div>
+        <div class="country-list" id="introCountryList"></div>
+      </div>
+      <section class="intro-hero-brand" aria-label="Esfera">
+        <div class="intro-globe-wrap">
+          <button class="intro-globe" id="introStartBtn" type="button" aria-label="Start experience">
+            <span></span><span></span><span></span>
+            <strong class="intro-sphere-hint" data-i18n="introSphereHint">Tap the sphere to continue</strong>
+          </button>
+        </div>
+        <div class="intro-brand-word" data-i18n="esfera">ESFERA</div>
+        <div class="intro-brand-rule" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="intro-brand-subtitle" data-i18n="introBrandSubtitle">Smart menus</div>
+      </section>
+      <section class="intro-copy" aria-label="Esfera">
+        <p class="intro-tagline" id="introTagline" data-i18n="introTagline">The menu that adapts to your customer, converts, makes communication easier and still rewards you for using it.</p>
+        <div class="intro-benefits">
+          <div>
+            <span class="intro-benefit-icon" aria-hidden="true">◎</span>
+            <strong data-i18n="introBenefitTranslation">Translation</strong>
+            <small data-i18n="introBenefitTranslationDesc">in several languages</small>
+          </div>
+          <div>
+            <span class="intro-benefit-icon" aria-hidden="true">$</span>
+            <strong data-i18n="introBenefitCurrency">Conversion</strong>
+            <small data-i18n="introBenefitCurrencyDesc">of currencies</small>
+          </div>
+          <div>
+            <span class="intro-benefit-icon intro-benefit-gift" aria-hidden="true"></span>
+            <strong data-i18n="introBenefitRewards">Rewards</strong>
+            <small data-i18n="introBenefitRewardsDesc">with each use</small>
+          </div>
+        </div>
+        <div class="intro-final-line"><span data-i18n="introFinalLine">Technology, practicality and benefits all in the palm of your hand.</span></div>
+        <button class="intro-contact-btn" id="introContactBtn" type="button">
+          <span data-i18n="introContactButton">Contact us</span>
+        </button>
+      </section>
+    </div>
+    <video class="site-intro-video" id="siteIntroVideo" src="/intro/site-home-transition.mp4" playsinline preload="auto"></video>
+    <button class="intro-skip-btn" id="introSkipBtn" type="button" data-i18n="introSkip">Skip</button>
+  </div>
+
+  <header>
+    <div class="header-top">
+      <div class="header-title">
+        <button class="login-chip" id="loginBtn" type="button"><span>👤</span><b data-i18n="login">Login</b></button>
+        <h1 id="restaurantName">Sabor & Arte</h1>
+        <span class="brand-subtitle" data-i18n="restaurantType">Restaurant</span>
+        <div class="table-line"><span data-i18n="table">Table</span> 12</div>
+      </div>
+      <button class="bill-chip" id="billChip" type="button">
+        <small data-i18n="currentBill">Current bill</small>
+        <strong id="billChipTotal">US$ 0.00</strong>
+      </button>
+    </div>
+    <div class="hero-copy">
+      <h2 data-i18n="heroPremium">A premium experience</h2>
+    </div>
+  </header>
+
+  <section class="top-menu">
+    <div class="top-menu-inner">
+      <div class="country-select" id="countrySelect">
+        <div class="country-select-label" id="countrySelectLabel">País/Country</div>
+        <div class="country-control-row">
+          <button class="country-search" id="countrySearch" type="button">
+            Brasil
+          </button>
+          <button class="language-reset-btn" id="languageResetBtn" type="button">EN</button>
+        </div>
+        <div class="country-list" id="countryList"></div>
+      </div>
+
+      <nav class="category-bar" id="categoryBar"></nav>
+
+      <div class="actions">
+        <button data-i18n="callWaiter">Call waiter</button>
+        <button data-i18n="payBill">Pay bill</button>
+      </div>
+
+      <button class="voice-menu-btn" id="voiceMenuBtn" type="button" onclick="toggleMenuVoiceAssistant()">
+        <span>🎙️</span> <strong data-i18n="voiceMenu">Listen to menu</strong>
+      </button>
+    </div>
+  </section>
+
+  <main id="menu"></main>
+
+  <div class="language-loading-overlay" id="languageLoadingOverlay" aria-live="polite">
+    <div class="language-loading-card">
+      <span class="language-loading-mark"></span>
+      <strong id="languageLoadingTitle" data-i18n="loadingLanguage">Preparing language</strong>
+    </div>
+  </div>
+
+  <button class="back-to-top" id="backToTop" type="button" aria-label="Back to top">↑</button>
+
+  <div class="bottom-action-bar" id="bottomActionBar">
+    <button class="bottom-action-btn bottom-listen-btn" id="bottomListenBtn" type="button">
+      <span class="bottom-action-icon bottom-icon-listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l10-2v13" /><path d="M9 18a3 3 0 1 1-2-2.83" /><path d="M19 16a3 3 0 1 1-2-2.83" /></svg></span>
+      <strong data-i18n="voiceMenu">Listen to menu</strong>
+      <small></small>
+    </button>
+    <button class="bottom-action-btn bottom-rewards-btn" id="bottomRewardsBtn" type="button">
+      <span class="bottom-action-icon bottom-icon-rewards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8H4v-8" /><path d="M2 8h20v4H2z" /><path d="M12 8v12" /><path d="M12 8H7.5a2.5 2.5 0 1 1 2.1-3.86C10.6 5.55 12 8 12 8z" /><path d="M12 8h4.5a2.5 2.5 0 1 0-2.1-3.86C13.4 5.55 12 8 12 8z" /></svg></span>
+      <strong data-i18n="myRewards">My rewards</strong>
+      <small></small>
+    </button>
+    <div class="translator-popover" id="translatorPopover" aria-live="polite">
+      <div class="translator-actions">
+        <button class="translator-hold-btn" id="translatorStaffBtn" type="button" data-i18n="translatorStaff">I speak</button>
+        <button class="translator-hold-btn" id="translatorCustomerBtn" type="button" data-i18n="translatorCustomer">Customer speaks</button>
+      </div>
+      <p id="translatorStatus"></p>
+    </div>
+    <button class="bottom-action-btn bottom-translator-btn" id="bottomTranslatorBtn" type="button">
+      <span class="bottom-action-icon bottom-icon-translator"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.6 9h16.8" /><path d="M3.6 15h16.8" /><path d="M12 3a14 14 0 0 1 0 18" /><path d="M12 3a14 14 0 0 0 0 18" /><path d="M17 17l3 3" /><path d="M19 15a2 2 0 0 1 0 4" /></svg></span>
+      <strong data-i18n="translator">Translator</strong>
+      <small></small>
+    </button>
+    <button class="bottom-action-btn" id="bottomWaiterBtn" type="button">
+      <span class="bottom-action-icon bottom-icon-waiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11" /><path d="M11 11V4.5a1.5 1.5 0 0 1 3 0V11" /><path d="M14 11V6a1.5 1.5 0 0 1 3 0v7" /><path d="M8 12l-1.8-1.8a1.6 1.6 0 0 0-2.3 2.2l4.7 5.6A6 6 0 0 0 13.2 20H15a5 5 0 0 0 5-5v-3" /></svg></span>
+      <strong data-i18n="callWaiter">Call waiter</strong>
+      <small></small>
+    </button>
+    <button class="bottom-action-btn" id="bottomPayBtn" type="button">
+      <span class="bottom-action-icon bottom-icon-pay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" /><path d="M16.5 7.5A4 4 0 0 0 12.8 6H11a3 3 0 0 0 0 6h2a3 3 0 0 1 0 6h-1.9a4.4 4.4 0 0 1-4-2.2" /></svg></span>
+      <strong data-i18n="payBill">Pay bill</strong>
+      <small></small>
+    </button>
+    <button class="bottom-action-btn bottom-finish-btn" id="finishOrderBtn" type="button">
+      <span class="bottom-action-icon bottom-icon-finish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2l2.1 9.5a2 2 0 0 0 2 1.5h6.8a2 2 0 0 0 1.9-1.4L20 9H7" /><path d="M10 20h.01" /><path d="M17 20h.01" /><path d="M11 12h5" /></svg></span>
+      <strong><span data-i18n="finishOrder">Finish order</span><span class="order-count-mini" id="orderCount">0</span></strong>
+      <small></small>
+    </button>
+  </div>
+
+  <div class="finish-order-bar"></div>
+
+  <div class="order-summary-overlay" id="orderSummaryOverlay">
+    <div class="order-summary">
+      <div class="summary-header">
+        <h2 id="summaryTitle" data-i18n="myOrder">My order</h2>
+        <div class="summary-header-actions">
+          <button class="clear-order-btn" id="clearOrderBtn" type="button" data-i18n="clearOrder">Close order</button>
+        </div>
+      </div>
+      <div id="orderSummaryList"></div>
+      <div class="summary-total" id="orderSummaryTotal"></div>
+      <div class="summary-bill-actions">
+        <button class="summary-waiter-btn" id="summaryWaiterBtn" type="button" data-i18n="callWaiter">Call waiter</button>
+        <button class="summary-pay-btn" id="summaryPayBtn" type="button" data-i18n="payBill">Pay bill</button>
+      </div>
+      <button class="confirm-order-btn" id="confirmOrderBtn" type="button" data-i18n="sendOrderKitchen">Send order to kitchen</button>
+    </div>
+  </div>
+
+  <div class="reward-overlay" id="rewardOverlay">
+    <div class="reward-card" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
+      <button class="reward-x-btn" id="rewardXBtn" type="button" aria-label="Close reward">×</button>
+      <div class="reward-content">
+        <div class="reward-icon">🏆</div>
+        <h2 id="rewardTitle" data-i18n="rewardTitleWin">Congratulations!</h2>
+        <p id="rewardText"></p>
+        <div class="reward-code-box" id="rewardCodeBox"></div>
+        <div class="reward-actions">
+          <button class="reward-secondary" id="rewardCloseBtn" type="button" data-i18n="rewardClose">Close</button>
+          <button class="reward-primary" id="rewardRedeemBtn" type="button" data-i18n="rewardRedeem">Redeem reward</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-modal-overlay" id="appModalOverlay">
+    <div class="app-modal" role="dialog" aria-modal="true" aria-labelledby="appModalTitle">
+      <h3 id="appModalTitle"></h3>
+      <p id="appModalText"></p>
+      <div class="app-modal-actions" id="appModalActions"></div>
+    </div>
+  </div>
+
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-panel">
+      <div class="login-panel-head">
+        <div>
+          <h2 id="loginTitle" data-i18n="login">Login</h2>
+          <p id="loginSubtitle" data-i18n="loginSubtitle">Sign in to save benefits or continue ordering without registration.</p>
+        </div>
+        <button class="login-close" id="loginClose" type="button">×</button>
+      </div>
+      <div id="loginContent"></div>
+    </div>
+  </div>
+
+
+  <div class="youtube-modal-overlay" id="youtubeModalOverlay">
+    <div class="youtube-modal" role="dialog" aria-modal="true" aria-labelledby="youtubeModalTitle">
+      <div class="youtube-modal-head">
+        <strong id="youtubeModalTitle" data-i18n="videoLabel">Video</strong>
+        <button class="youtube-modal-close" id="youtubeModalClose" type="button" aria-label="Close video">×</button>
+      </div>
+      <div class="youtube-frame-wrap">
+        <iframe id="youtubeModalFrame" title="YouTube video player" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+      </div>
+      <div class="youtube-modal-foot">
+        <span id="youtubeModalRecipeName" data-i18n="videoLabel">Video</span>
+      </div>
+    </div>
+  </div>
+  </div>

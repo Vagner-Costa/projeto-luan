@@ -1,0 +1,19 @@
+{
+  "name": "cliente-app-vue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "audit:i18n": "node scripts/audit-i18n.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "serve": "node server.js"
+  },
+  "dependencies": {
+    "@vitejs/plugin-vue": "latest",
+    "qrcode": "^1.5.4",
+    "vite": "latest",
+    "vue": "latest"
+  }
+}

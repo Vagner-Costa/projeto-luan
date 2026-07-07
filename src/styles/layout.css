@@ -1,0 +1,94 @@
+header {
+  min-height: 174px;
+  margin: 0;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: 0 0 30px 30px;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.93), rgba(0,0,0,.58) 62%, rgba(0,0,0,.22)),
+    url("https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=80") center / cover no-repeat;
+  box-shadow: 0 25px 60px rgba(0,0,0,.45);
+}
+.header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.header-title { min-width: 0; }
+header h1 {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.brand-subtitle {
+  display: block;
+  margin-top: 6px;
+  color: var(--gold-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.table-line {
+  margin-top: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(243,208,130,.55);
+  background: linear-gradient(135deg, rgba(243,208,130,.96), rgba(185,133,46,.94));
+  color: #160f08;
+  font-weight: 900;
+  box-shadow: 0 10px 24px rgba(215,168,79,.20);
+}
+.hero-copy {
+  width: 100%;
+  margin: 10px auto 0;
+  display: flex;
+  justify-content: center;
+}
+.hero-copy h2 {
+  margin: 0;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(243,208,130,.22);
+  background: rgba(0,0,0,.36);
+  color: rgba(255,248,234,.88);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(14px);
+}
+.top-menu {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(7,8,6,.90);
+  border: 1px solid rgba(243,208,130,.22);
+  border-left-color: rgba(243,208,130,.18);
+  border-right-color: rgba(243,208,130,.18);
+  box-shadow: 0 12px 34px rgba(0,0,0,.34);
+  backdrop-filter: blur(22px);
+}
+.top-menu-inner { padding: 13px 14px 14px; }
+main { padding: 16px 14px 0; }
+.section-title {
+  scroll-margin-top: 220px;
+  margin: 26px 0 14px;
+  font-family: var(--font-serif);
+  font-size: 29px;
+  font-weight: 400;
+  color: var(--text);
+}
+.finish-order-bar { display: none !important; }
