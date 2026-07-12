@@ -7,6 +7,18 @@ const countriesPath = path.join(root, "src", "data", "countries.js");
 const menuDataPath = path.join(root, "src", "data", "menuItems.js");
 const translationsPath = path.join(root, "src", "data", "translations", "index.js");
 const templatePath = path.join(root, "src", "legacy-template.html");
+const adminSourceFiles = [
+  ...(fs.existsSync(path.join(root, "src", "admin"))
+    ? fs.readdirSync(path.join(root, "src", "admin"), { recursive: true })
+      .filter(file => /\.(vue|js|ts)$/.test(String(file)))
+      .map(file => path.join(root, "src", "admin", file))
+    : []),
+  ...(fs.existsSync(path.join(root, "src", "shared"))
+    ? fs.readdirSync(path.join(root, "src", "shared"), { recursive: true })
+      .filter(file => /\.(vue|js|ts)$/.test(String(file)))
+      .map(file => path.join(root, "src", "shared", file))
+    : [])
+].filter(file => fs.existsSync(file));
 const styleFiles = [
   path.join(root, "src", "styles", "base.css"),
   path.join(root, "src", "styles", "components.css"),
@@ -272,7 +284,7 @@ const htmlTextRegex = />([^<>]*[A-Za-zÀ-ÿ][^<>]*)</g;
 let match;
 while ((match = htmlTextRegex.exec(template))) {
   const text = match[1].trim();
-  if (!text || ["Sabor & Arte", "País/Country", "Brasil", "EN", "US$ 0.00", "YouTube video player"].includes(text)) continue;
+  if (!text || ["Sabor & Arte", "ESFERA", "Backoffice", "País/Country", "Brasil", "EN", "US$ 0.00", "YouTube video player"].includes(text)) continue;
   const tagStart = template.lastIndexOf("<", match.index);
   const tagEnd = template.indexOf(">", tagStart);
   const openingTag = template.slice(tagStart, tagEnd + 1);
@@ -319,6 +331,52 @@ while ((match = directAccessRegex.exec(operationalSource))) {
     expectedLanguage: "active resolved language or en fallback",
     type: "direct-dictionary-access"
   });
+}
+
+const forbiddenRawDataBindings = [
+  { pattern: /\{\{\s*product\.name\s*\}\}/g, suggestion: "Use getProductName(product)" },
+  { pattern: /\{\{\s*item\.name\s*\}\}/g, suggestion: "Use item.displayName from localizeCommandItem(...)" },
+  { pattern: /\{\{\s*category\.name\s*\}\}/g, suggestion: "Use getCategoryLabel(category)" },
+  { pattern: /\{\{\s*pendingProduct\.value\?\.name\s*\}\}/g, suggestion: "Use getProductName(pendingProduct.value)" },
+  { pattern: /\{\{\s*pendingCategory\.value\?\.name\s*\}\}/g, suggestion: "Use getCategoryLabel(pendingCategory.value)" }
+];
+
+for (const file of adminSourceFiles) {
+  const content = fs.readFileSync(file, "utf8");
+  const relativeFile = path.relative(root, file).replaceAll("\\", "/");
+  for (const rule of forbiddenRawDataBindings) {
+    let rawMatch;
+    while ((rawMatch = rule.pattern.exec(content))) {
+      hardcodedFindings.push({
+        file: relativeFile,
+        line: lineNumberAt(content, rawMatch.index),
+        text: rawMatch[0],
+        suggestedKey: rule.suggestion,
+        expectedLanguage: "active resolved language or en fallback",
+        type: "raw-data-binding-without-i18n-resolver"
+      });
+    }
+  }
+  const templateStringRegex = />\s*([^<>{}\n]*\p{L}[^<>{}\n]*)\s*</gu;
+  let templateMatch;
+  while ((templateMatch = templateStringRegex.exec(content))) {
+    const text = templateMatch[1].trim();
+    if (!text || text.length < 2) continue;
+    if (["ESFERA", "Backoffice"].includes(text)) continue;
+    if (/[<>=&|?:]/.test(text)) continue;
+    if (/^[×x0-9\s.·:/-]+$/.test(text)) continue;
+    if (/^\{\{.*\}\}$/.test(text)) continue;
+    const near = content.slice(Math.max(0, templateMatch.index - 120), templateMatch.index + 120);
+    if (near.includes("t(") || near.includes("adminT(") || near.includes("data-i18n")) continue;
+    hardcodedFindings.push({
+      file: relativeFile,
+      line: lineNumberAt(content, templateMatch.index),
+      text,
+      suggestedKey: keySuggestion(text),
+      expectedLanguage: "active resolved language or en fallback",
+      type: "admin-visible-text-without-t"
+    });
+  }
 }
 
 const report = {

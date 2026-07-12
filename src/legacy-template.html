@@ -1,5 +1,37 @@
 ﻿<div class="mobile-app" id="top">
   <div class="site-intro-overlay" id="siteIntroOverlay" aria-live="polite">
+    <svg class="intro-wave-field" viewBox="0 0 1440 2200" aria-hidden="true" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="introWaveStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="rgba(215,168,79,0)" />
+          <stop offset="44%" stop-color="rgba(215,168,79,.22)" />
+          <stop offset="54%" stop-color="rgba(255,230,154,.95)" />
+          <stop offset="64%" stop-color="rgba(215,168,79,.24)" />
+          <stop offset="100%" stop-color="rgba(215,168,79,0)" />
+        </linearGradient>
+        <filter id="introWaveGlow" x="-20%" y="-40%" width="140%" height="180%">
+          <feGaussianBlur stdDeviation="2.5" result="blur" />
+          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <g class="intro-wave-group intro-wave-left" fill="none" stroke="url(#introWaveStroke)" stroke-width="1.25" filter="url(#introWaveGlow)">
+        <path d="M-95 760 C 115 570, 250 560, 390 715 S 650 910, 845 752" />
+        <path d="M-120 810 C 118 628, 282 620, 425 760 S 675 942, 910 785" />
+        <path d="M-130 870 C 122 690, 305 676, 455 805 S 720 995, 980 825" />
+        <path d="M-140 930 C 130 742, 324 740, 495 850 S 760 1050, 1040 872" />
+      </g>
+      <g class="intro-wave-group intro-wave-right" fill="none" stroke="url(#introWaveStroke)" stroke-width="1.25" filter="url(#introWaveGlow)">
+        <path d="M1528 700 C 1322 548, 1210 560, 1082 702 S 845 888, 630 735" />
+        <path d="M1548 765 C 1320 602, 1180 616, 1040 748 S 790 940, 560 790" />
+        <path d="M1570 830 C 1325 665, 1150 680, 1008 800 S 746 990, 500 842" />
+        <path d="M1590 900 C 1330 724, 1122 736, 975 850 S 700 1048, 430 900" />
+      </g>
+      <g class="intro-wave-group intro-wave-bottom" fill="none" stroke="url(#introWaveStroke)" stroke-width="1.2" filter="url(#introWaveGlow)">
+        <path d="M-90 1740 C 150 1540, 325 1530, 565 1705 S 970 1940, 1535 1640" />
+        <path d="M-110 1810 C 155 1600, 360 1595, 610 1768 S 1010 2010, 1555 1710" />
+        <path d="M-140 1880 C 170 1668, 390 1660, 650 1830 S 1055 2070, 1580 1785" />
+      </g>
+    </svg>
     <div class="site-intro-scene" id="siteIntroScene">
       <div class="country-select intro-country-select" id="introCountrySelect">
         <div class="country-select-label" id="introCountrySelectLabel">País/Country</div>
@@ -11,53 +43,93 @@
         </div>
         <div class="country-list" id="introCountryList"></div>
       </div>
-      <section class="intro-hero-brand" aria-label="Esfera">
+      <section class="intro-hero-brand front-popup-logo esfera-brand-logo intro-brand-logo" aria-label="Esfera Cardapios Inteligentes">
         <div class="intro-globe-wrap">
-          <button class="intro-globe" id="introStartBtn" type="button" aria-label="Start experience">
-            <span></span><span></span><span></span>
-            <strong class="intro-sphere-hint" data-i18n="introSphereHint">Tap the sphere to continue</strong>
+          <button class="intro-globe front-popup-mark" id="introStartBtn" type="button" aria-label="Start experience">
+            <span></span><i></i><i></i><b></b><b></b><b></b>
+            <strong class="intro-sphere-hint" data-i18n="introSphereHint">Start</strong>
           </button>
         </div>
-        <div class="intro-brand-word" data-i18n="esfera">ESFERA</div>
-        <div class="intro-brand-rule" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div class="intro-brand-subtitle" data-i18n="introBrandSubtitle">Smart menus</div>
+        <strong class="intro-brand-word" data-i18n="esfera">ESFERA</strong>
+        <em class="intro-brand-rule" aria-hidden="true"><span></span><b></b><b></b><b></b><span></span></em>
+        <small class="intro-brand-subtitle" data-i18n="introBrandSubtitle">Smart menus</small>
       </section>
       <section class="intro-copy" aria-label="Esfera">
         <p class="intro-tagline" id="introTagline" data-i18n="introTagline">The menu that adapts to your customer, converts, makes communication easier and still rewards you for using it.</p>
         <div class="intro-benefits">
           <div>
-            <span class="intro-benefit-icon" aria-hidden="true">◎</span>
+            <span class="intro-benefit-icon intro-benefit-translate" aria-hidden="true">
+              <svg viewBox="0 0 64 64" focusable="false">
+                <circle cx="28" cy="27" r="19"></circle>
+                <path d="M9 27h38M28 8c7 7 8 31 0 38M28 8c-7 7-8 31 0 38"></path>
+                <path d="M42 37h12a6 6 0 0 1 6 6v5a6 6 0 0 1-6 6h-5l-7 6v-6a6 6 0 0 1-6-6v-5a6 6 0 0 1 6-6Z"></path>
+                <path d="M47 45h8M47 50h5"></path>
+              </svg>
+            </span>
             <strong data-i18n="introBenefitTranslation">Translation</strong>
             <small data-i18n="introBenefitTranslationDesc">in several languages</small>
           </div>
           <div>
-            <span class="intro-benefit-icon" aria-hidden="true">$</span>
+            <span class="intro-benefit-icon intro-benefit-currency" aria-hidden="true">
+              <svg viewBox="0 0 64 64" focusable="false">
+                <circle class="coin coin-dollar" cx="24" cy="28" r="17"></circle>
+                <circle class="coin coin-euro" cx="43" cy="38" r="17"></circle>
+                <text class="currency-symbol currency-dollar" x="24" y="34" text-anchor="middle">$</text>
+                <text class="currency-symbol currency-euro" x="43" y="44" text-anchor="middle">€</text>
+              </svg>
+            </span>
             <strong data-i18n="introBenefitCurrency">Conversion</strong>
             <small data-i18n="introBenefitCurrencyDesc">of currencies</small>
           </div>
           <div>
-            <span class="intro-benefit-icon intro-benefit-gift" aria-hidden="true"></span>
+            <span class="intro-benefit-icon intro-benefit-gift" aria-hidden="true">
+              <svg viewBox="0 0 64 64" focusable="false">
+                <path d="M12 28h40v25H12z"></path>
+                <path d="M8 20h48v12H8zM32 20v33M12 33h40"></path>
+                <path d="M31 20c-6-13-19-9-16-1 2 5 10 4 16 1ZM33 20c6-13 19-9 16-1-2 5-10 4-16 1Z"></path>
+                <path d="M52 10l2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4Z"></path>
+              </svg>
+            </span>
             <strong data-i18n="introBenefitRewards">Rewards</strong>
             <small data-i18n="introBenefitRewardsDesc">with each use</small>
           </div>
+          <div>
+            <span class="intro-benefit-icon intro-benefit-store" aria-hidden="true">
+              <svg viewBox="0 0 64 64" focusable="false">
+                <path d="M12 29v24h40V29"></path>
+                <path d="M16 29v-6l5-12h22l5 12v6"></path>
+                <path d="M15 23h34"></path>
+                <path d="M15 23c0 5 4 8 8 5 3 4 8 4 11 0 3 4 8 4 11 0 4 3 8 0 8-5"></path>
+                <path d="M26 53V39h12v14M17 35h9M42 35h7"></path>
+              </svg>
+            </span>
+            <strong data-i18n="introBenefitProcess">Streamlines</strong>
+            <small data-i18n="introBenefitProcessDesc">establishment processes</small>
+          </div>
         </div>
-        <div class="intro-final-line"><span data-i18n="introFinalLine">Technology, practicality and benefits all in the palm of your hand.</span></div>
+        <div class="intro-final-line"><span data-i18n="introFinalLine">Tecnologia que traduz, converte, recompensa o cliente pelo uso e simplifica a experiência do seu negócio.</span></div>
         <button class="intro-contact-btn" id="introContactBtn" type="button">
-          <span data-i18n="introContactButton">Contact us</span>
+          <i class="intro-contact-phone" aria-hidden="true">
+            <svg viewBox="0 0 64 64" focusable="false">
+              <path d="M31 8c-13 0-23 9-23 21 0 6 3 12 8 16l-3 11 12-5c2 1 4 1 6 1 13 0 23-10 23-22S44 8 31 8Z"></path>
+              <path d="M23 21c1-2 3-2 4 0l2 4c1 1 0 2-1 3l-1 1c2 4 5 7 9 9l2-2c1-1 2-1 3 0l4 2c2 1 2 3 1 4-2 4-6 5-10 3-8-3-15-10-18-18-1-3 1-5 5-6Z"></path>
+            </svg>
+          </i>
+          <span data-i18n="introContactButton">Contact</span>
         </button>
       </section>
     </div>
-    <video class="site-intro-video" id="siteIntroVideo" src="/intro/site-home-transition.mp4" playsinline preload="auto"></video>
+    <video class="site-intro-video" id="siteIntroVideo" data-src="/intro/site-home-transition.mp4" playsinline webkit-playsinline preload="metadata"></video>
     <button class="intro-skip-btn" id="introSkipBtn" type="button" data-i18n="introSkip">Skip</button>
   </div>
 
   <header>
-    <div class="header-top">
-      <div class="header-title">
-        <button class="login-chip" id="loginBtn" type="button"><span>👤</span><b data-i18n="login">Login</b></button>
+      <div class="header-top">
+        <div class="header-title">
+        <button class="login-chip" id="loginBtn" type="button" aria-label="Login"><span>👤</span></button>
         <h1 id="restaurantName">Sabor & Arte</h1>
         <span class="brand-subtitle" data-i18n="restaurantType">Restaurant</span>
-        <div class="table-line"><span data-i18n="table">Table</span> 12</div>
+        <div class="table-line no-table" id="tableLine"><span id="tableLabelText" data-i18n="table" hidden>Table</span> <span id="tableNumberText" data-i18n="noTable">No table</span></div>
       </div>
       <button class="bill-chip" id="billChip" type="button">
         <small data-i18n="currentBill">Current bill</small>
@@ -100,7 +172,7 @@
   <div class="language-loading-overlay" id="languageLoadingOverlay" aria-live="polite">
     <div class="language-loading-card">
       <span class="language-loading-mark"></span>
-      <strong id="languageLoadingTitle" data-i18n="loadingLanguage">Preparing language</strong>
+      <strong id="languageLoadingTitle" aria-hidden="true"></strong>
     </div>
   </div>
 
@@ -150,6 +222,13 @@
 
   <div class="order-summary-overlay" id="orderSummaryOverlay">
     <div class="order-summary">
+      <button class="close-summary-btn" id="closeSummaryBtn" type="button" aria-label="Fechar"></button>
+      <div class="front-popup-logo esfera-brand-logo" aria-label="Esfera Cardapios Inteligentes">
+        <span class="front-popup-mark" aria-hidden="true"><span></span><i></i><i></i><b></b><b></b><b></b></span>
+        <strong data-i18n="esfera">ESFERA</strong>
+        <em aria-hidden="true"><span></span><b></b><b></b><b></b><span></span></em>
+        <small data-i18n="introBrandSubtitle">Smart menus</small>
+      </div>
       <div class="summary-header">
         <h2 id="summaryTitle" data-i18n="myOrder">My order</h2>
         <div class="summary-header-actions">
@@ -162,20 +241,26 @@
         <button class="summary-waiter-btn" id="summaryWaiterBtn" type="button" data-i18n="callWaiter">Call waiter</button>
         <button class="summary-pay-btn" id="summaryPayBtn" type="button" data-i18n="payBill">Pay bill</button>
       </div>
+      <button class="confirm-order-btn summary-ok-btn esfera-ok-button" id="summaryOkBtn" type="button" data-i18n="ok">OK</button>
       <button class="confirm-order-btn" id="confirmOrderBtn" type="button" data-i18n="sendOrderKitchen">Send order to kitchen</button>
     </div>
   </div>
 
   <div class="reward-overlay" id="rewardOverlay">
     <div class="reward-card" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
-      <button class="reward-x-btn" id="rewardXBtn" type="button" aria-label="Close reward">×</button>
+      <button class="reward-x-btn" id="rewardXBtn" type="button" aria-label="Close reward"></button>
+      <div class="front-popup-logo esfera-brand-logo" aria-label="Esfera Cardapios Inteligentes">
+        <span class="front-popup-mark" aria-hidden="true"><span></span><i></i><i></i><b></b><b></b><b></b></span>
+        <strong data-i18n="esfera">ESFERA</strong>
+        <em aria-hidden="true"><span></span><b></b><b></b><b></b><span></span></em>
+        <small data-i18n="introBrandSubtitle">Smart menus</small>
+      </div>
       <div class="reward-content">
         <div class="reward-icon">🏆</div>
         <h2 id="rewardTitle" data-i18n="rewardTitleWin">Congratulations!</h2>
         <p id="rewardText"></p>
         <div class="reward-code-box" id="rewardCodeBox"></div>
         <div class="reward-actions">
-          <button class="reward-secondary" id="rewardCloseBtn" type="button" data-i18n="rewardClose">Close</button>
           <button class="reward-primary" id="rewardRedeemBtn" type="button" data-i18n="rewardRedeem">Redeem reward</button>
         </div>
       </div>
@@ -184,6 +269,13 @@
 
   <div class="app-modal-overlay" id="appModalOverlay">
     <div class="app-modal" role="dialog" aria-modal="true" aria-labelledby="appModalTitle">
+      <button class="app-modal-close" id="appModalClose" type="button" aria-label="Fechar"></button>
+      <div class="front-popup-logo esfera-brand-logo" aria-label="Esfera Cardapios Inteligentes">
+        <span class="front-popup-mark" aria-hidden="true"><span></span><i></i><i></i><b></b><b></b><b></b></span>
+        <strong data-i18n="esfera">ESFERA</strong>
+        <em aria-hidden="true"><span></span><b></b><b></b><b></b><span></span></em>
+        <small data-i18n="introBrandSubtitle">Smart menus</small>
+      </div>
       <h3 id="appModalTitle"></h3>
       <p id="appModalText"></p>
       <div class="app-modal-actions" id="appModalActions"></div>
@@ -192,12 +284,18 @@
 
   <div class="login-overlay" id="loginOverlay">
     <div class="login-panel">
+      <div class="front-popup-logo esfera-brand-logo" aria-label="Esfera Cardapios Inteligentes">
+        <span class="front-popup-mark" aria-hidden="true"><span></span><i></i><i></i><b></b><b></b><b></b></span>
+        <strong data-i18n="esfera">ESFERA</strong>
+        <em aria-hidden="true"><span></span><b></b><b></b><b></b><span></span></em>
+        <small data-i18n="introBrandSubtitle">Smart menus</small>
+      </div>
       <div class="login-panel-head">
         <div>
           <h2 id="loginTitle" data-i18n="login">Login</h2>
           <p id="loginSubtitle" data-i18n="loginSubtitle">Sign in to save benefits or continue ordering without registration.</p>
         </div>
-        <button class="login-close" id="loginClose" type="button">×</button>
+        <button class="login-close" id="loginClose" type="button"></button>
       </div>
       <div id="loginContent"></div>
     </div>
@@ -206,9 +304,15 @@
 
   <div class="youtube-modal-overlay" id="youtubeModalOverlay">
     <div class="youtube-modal" role="dialog" aria-modal="true" aria-labelledby="youtubeModalTitle">
+      <div class="front-popup-logo esfera-brand-logo" aria-label="Esfera Cardapios Inteligentes">
+        <span class="front-popup-mark" aria-hidden="true"><span></span><i></i><i></i><b></b><b></b><b></b></span>
+        <strong data-i18n="esfera">ESFERA</strong>
+        <em aria-hidden="true"><span></span><b></b><b></b><b></b><span></span></em>
+        <small data-i18n="introBrandSubtitle">Smart menus</small>
+      </div>
       <div class="youtube-modal-head">
         <strong id="youtubeModalTitle" data-i18n="videoLabel">Video</strong>
-        <button class="youtube-modal-close" id="youtubeModalClose" type="button" aria-label="Close video">×</button>
+        <button class="youtube-modal-close" id="youtubeModalClose" type="button" aria-label="Close video"></button>
       </div>
       <div class="youtube-frame-wrap">
         <iframe id="youtubeModalFrame" title="YouTube video player" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>

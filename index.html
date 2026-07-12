@@ -1,11 +1,36 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="client-app-booting">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Cliente App Vue</title>
+    <style>
+      html.client-app-booting,
+      html.client-app-booting body {
+        background: #030302 !important;
+      }
+
+      html.client-app-booting #app {
+        background: #030302 !important;
+      }
+    </style>
+    <script>
+      (function () {
+        var ua = navigator.userAgent || "";
+        var platform = navigator.platform || "";
+        var hasTouch = navigator.maxTouchPoints > 1 || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+        var isIpadLike = /iPad/i.test(ua) || (platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        var isMobileOrTablet = /Android|iPhone|iPod|iPad/i.test(ua) || isIpadLike || hasTouch;
+        var isDesktopOs = /Windows NT|Macintosh|Mac OS X|X11|Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPod|iPad/i.test(ua) && !isIpadLike;
+        var isFineDesktop = window.matchMedia && window.matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine)").matches && !isMobileOrTablet;
+        var isComputer = isDesktopOs || isFineDesktop;
+        if (isComputer) {
+          window.location.replace(new URL("/admin.html", window.location.href).href);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

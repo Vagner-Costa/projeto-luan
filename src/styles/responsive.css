@@ -102,13 +102,127 @@
   .stamp-grid {
     gap: 8px;
   }
+
+  .login-overlay[data-step="clientUpdate"] .login-panel {
+    max-height: calc(100dvh - 22px) !important;
+    padding: 18px 14px 14px !important;
+    overflow: hidden !important;
+  }
+
+  .login-overlay[data-step="clientUpdate"] .front-popup-logo {
+    transform: scale(.82);
+    transform-origin: top center;
+    margin-bottom: -8px;
+  }
+
+  .login-overlay[data-step="clientUpdate"] .login-panel h2 {
+    font-size: clamp(24px, 7.4vw, 30px) !important;
+    line-height: 1.02 !important;
+  }
+
+  .login-overlay[data-step="clientUpdate"] #loginSubtitle {
+    font-size: 11px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .login-overlay[data-step="clientUpdate"] .login-field {
+    margin: 5px 0 !important;
+  }
+
+  .login-overlay[data-step="clientUpdate"] .login-field label {
+    font-size: 11px !important;
+  }
+
+  .login-overlay[data-step="clientUpdate"] .login-field input {
+    min-height: 36px !important;
+    padding: 7px 14px !important;
+  }
+
+  .login-overlay[data-step="clientUpdate"] .login-form-actions {
+    gap: 8px !important;
+    margin-top: 9px !important;
+    padding-bottom: 2px !important;
+  }
+}
+
+/* Final lock: no visual arrow in country/search bars. */
+.country-select::after,
+.country-search::after,
+.intro-country-select.country-select::after,
+.intro-country-select .country-search::after,
+.intro-country-select .country-control-row .country-search::after {
+  content: none !important;
+  display: none !important;
+}
+
+@media (max-width: 1023px) {
+  .category-product-nav {
+    display: none !important;
+    pointer-events: none !important;
+  }
+}
+
+@media (max-width: 699px) {
+  .login-overlay[data-step="clientPhone"] {
+    overflow: hidden !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] .login-panel {
+    max-height: calc(100dvh - 18px) !important;
+    padding: 18px 14px 14px !important;
+    overflow: hidden !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] #loginContent {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    padding: 0 2px 2px !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] .front-popup-logo {
+    transform: scale(.82);
+    transform-origin: top center;
+    margin-bottom: -8px;
+  }
+
+  .login-overlay[data-step="clientPhone"] .login-panel h2 {
+    font-size: clamp(24px, 7.4vw, 30px) !important;
+    line-height: 1.02 !important;
+    margin-bottom: 6px !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] #loginSubtitle {
+    font-size: 11px !important;
+    line-height: 1.22 !important;
+    margin-bottom: 4px !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] .login-field {
+    margin: 5px 0 !important;
+    gap: 4px !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] .login-field label {
+    font-size: 11px !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] .login-field input {
+    min-height: 36px !important;
+    padding: 7px 14px !important;
+  }
+
+  .login-overlay[data-step="clientPhone"] .login-form-actions {
+    gap: 8px !important;
+    margin-top: 9px !important;
+    padding-bottom: 2px !important;
+  }
 }
 
 .login-overlay[data-step="loyalty"] .login-close {
   display: grid !important;
   position: absolute !important;
-  left: auto !important;
-  right: 10px !important;
+  left: 10px !important;
+  right: auto !important;
   top: 8px !important;
 }
 
@@ -143,7 +257,7 @@
 
 .bottom-finish-btn .order-count-mini {
   position: absolute !important;
-  right: -7px !important;
+  right: 3px !important;
   top: -16px !important;
   margin-left: 0 !important;
 }
@@ -399,9 +513,12 @@
 @media (max-width: 760px) {
   .login-close,
   .youtube-modal-close,
-  .reward-x-btn,
   .reward-secondary {
     display: none !important;
+  }
+
+  .reward-x-btn {
+    display: grid !important;
   }
 
   .login-overlay[data-step="loyalty"] .login-close {
@@ -409,6 +526,44 @@
     left: 6px !important;
     right: auto !important;
     top: 6px !important;
+  }
+
+  .login-overlay[data-step="welcome"] .login-close {
+    display: grid !important;
+    position: absolute !important;
+    left: 10px !important;
+    right: auto !important;
+    top: 10px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    place-items: center !important;
+    border: 1px solid rgba(215,168,79,.78) !important;
+    border-radius: 50% !important;
+    background: rgba(0,0,0,.22) !important;
+    color: var(--gold-soft) !important;
+    box-shadow: 0 0 16px rgba(243,208,130,.12), inset 0 0 0 1px rgba(255,255,255,.03) !important;
+  }
+
+  .login-overlay[data-step="clientLogin"] .login-close,
+  .login-overlay[data-step="clientRecoverPhone"] .login-close,
+  .login-overlay[data-step="clientRecoverCode"] .login-close {
+    display: grid !important;
+    position: absolute !important;
+    left: 10px !important;
+    right: auto !important;
+    top: 10px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    place-items: center !important;
+    border: 1px solid rgba(215,168,79,.78) !important;
+    border-radius: 50% !important;
+    background: rgba(0,0,0,.22) !important;
+    color: var(--gold-soft) !important;
+    box-shadow: 0 0 16px rgba(243,208,130,.12), inset 0 0 0 1px rgba(255,255,255,.03) !important;
   }
 
   .login-overlay[data-step="welcome"] .login-panel {
@@ -479,7 +634,9 @@
   }
 
   .login-overlay[data-step="welcome"] .login-options {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 118px)) !important;
+    justify-content: center !important;
+    justify-items: stretch !important;
     gap: 5px !important;
   }
 
@@ -757,8 +914,8 @@
 .login-overlay[data-step="loyalty"] .login-close {
   display: grid !important;
   position: absolute !important;
-  left: auto !important;
-  right: 10px !important;
+  left: 10px !important;
+  right: auto !important;
   top: 8px !important;
 }
 
@@ -788,7 +945,7 @@
 
 .bottom-finish-btn .order-count-mini {
   position: absolute !important;
-  right: -7px !important;
+  right: 3px !important;
   top: -16px !important;
   margin-left: 0 !important;
 }
@@ -796,4 +953,266 @@
 .bottom-finish-btn:hover,
 .bottom-finish-btn:focus-visible {
   transform: none !important;
+}
+
+/* Front popup logo lock: full popups use only the HTML .front-popup-logo brand.
+   Older pseudo-element logos stay disabled so two logos never render together. */
+.app-modal::before,
+.order-summary::before,
+.reward-card::before,
+.login-panel::before,
+.youtube-modal::before {
+  content: none !important;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+.app-modal h3::before,
+.order-summary h2::before,
+.login-panel h2::before,
+.reward-card h2::before,
+.youtube-modal-head strong::before {
+  content: none !important;
+  display: none !important;
+}
+
+.bottom-listen-btn.playing .bottom-action-icon > svg,
+.bottom-listen-btn.listening .bottom-action-icon > svg,
+.bottom-listen-btn.premium-audio-pulse .bottom-action-icon > svg {
+  opacity: 0 !important;
+}
+
+.bottom-listen-btn:active,
+.bottom-listen-btn:focus-visible,
+.bottom-listen-btn.playing,
+.bottom-listen-btn.listening,
+.bottom-listen-btn.premium-audio-pulse,
+.bottom-listen-btn:active .bottom-action-icon,
+.bottom-listen-btn:focus-visible .bottom-action-icon,
+.bottom-listen-btn.playing .bottom-action-icon,
+.bottom-listen-btn.listening .bottom-action-icon,
+.bottom-listen-btn.premium-audio-pulse .bottom-action-icon {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  outline: none !important;
+}
+
+.bottom-listen-btn:active .bottom-action-icon > svg,
+.bottom-listen-btn:focus-visible .bottom-action-icon > svg {
+  opacity: 0 !important;
+}
+
+.bottom-action-bar .bottom-action-btn,
+.bottom-action-bar .bottom-action-btn:hover,
+.bottom-action-bar .bottom-action-btn:focus,
+.bottom-action-bar .bottom-action-btn:focus-visible,
+.bottom-action-bar .bottom-action-btn:active {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  outline: none !important;
+  overflow: visible !important;
+  transform: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Tablet/user final alignment: close buttons stay anchored to the popup frame,
+   and the back-to-top arrow is drawn from its own centered pseudo element. */
+.login-panel-head {
+  position: static !important;
+}
+
+.login-overlay[data-step="welcome"] .login-close,
+.login-overlay[data-step="loyalty"] .login-close,
+.login-close,
+.app-modal-close,
+.close-summary-btn,
+.reward-x-btn,
+.youtube-modal-close {
+  top: clamp(12px, 1.8vw, 18px) !important;
+  left: clamp(12px, 1.8vw, 18px) !important;
+  right: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+}
+
+.back-to-top,
+.back-to-top:hover,
+.back-to-top:focus-visible,
+.back-to-top:active {
+  display: none;
+  place-items: center !important;
+  place-content: center !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  font-size: 0 !important;
+  color: transparent !important;
+  transform: translateX(-50%) !important;
+}
+
+.back-to-top.show {
+  display: grid !important;
+}
+
+.back-to-top::after {
+  content: "↑" !important;
+  position: static !important;
+  inset: auto !important;
+  z-index: 1 !important;
+  width: auto !important;
+  height: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--gold-soft) !important;
+  font-size: 18px !important;
+  font-weight: 950 !important;
+  line-height: 1 !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Global responsive guard for the customer app: popups keep equal margins and
+   never clip their border when opened on phone, tablet or desktop browsers. */
+.mobile-app,
+.app-modal-overlay,
+.order-summary-overlay,
+.reward-overlay,
+.login-overlay,
+.youtube-modal-overlay {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+.mobile-app :where(
+  .app-modal,
+  .order-summary,
+  .reward-card,
+  .login-panel,
+  .youtube-modal
+) {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px) !important;
+}
+
+.login-overlay .login-panel {
+  width: min(430px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+@media (max-width: 430px) {
+  .login-overlay {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .login-overlay .login-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+@media (min-width: 700px) {
+  .mobile-app :where(
+    .app-modal,
+    .order-summary,
+    .reward-card,
+    .login-panel,
+    .youtube-modal
+  ) {
+    max-width: calc(100vw - 48px) !important;
+  }
+}
+
+/* Final customer-menu alignment:
+   category buttons center when there is room, but keep touch scrolling when
+   the list is wider than the viewport. */
+.category-bar {
+  justify-content: safe center !important;
+}
+
+@media (min-width: 700px) {
+  .bottom-finish-btn {
+    position: relative !important;
+  }
+
+  .bottom-finish-btn strong {
+    position: relative !important;
+    display: inline-grid !important;
+    width: 100% !important;
+    min-height: 16px !important;
+    align-items: center !important;
+    justify-items: center !important;
+    padding-right: 0 !important;
+    text-align: center !important;
+  }
+
+  .bottom-finish-btn strong span[data-i18n="finishOrder"] {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: max-content !important;
+    max-width: 100% !important;
+    transform: translate(-50%, -50%) !important;
+    text-align: center !important;
+  }
+
+  .bottom-finish-btn .order-count-mini {
+    position: absolute !important;
+    left: calc(50% + 18px) !important;
+    right: auto !important;
+    top: 14px !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+}
+
+/* Desktop-only first viewport fix: keep the fixed action bar from covering the
+   first menu section title on shorter notebook screens. */
+@media (min-width: 1024px) {
+  .mobile-app .section-title {
+    margin-top: clamp(14px, 2.2vw, 24px) !important;
+  }
+
+  .mobile-app .bottom-action-bar {
+    min-height: 82px !important;
+    padding-top: 8px !important;
+    padding-bottom: 18px !important;
+  }
+
+  .mobile-app .bottom-action-btn {
+    grid-template-rows: 31px auto !important;
+    align-content: start !important;
+  }
+}
+
+.login-overlay.is-customer-account[data-step="welcome"] .login-close {
+  display: grid !important;
+  top: 10px !important;
+  left: 10px !important;
+  right: auto !important;
+}
+
+.login-overlay.is-customer-account[data-step="welcome"] .login-account-options .account-text-link-btn,
+.login-overlay.is-customer-account[data-step="welcome"] .login-account-options .account-logout-btn {
+  grid-column: 1 / -1 !important;
+  justify-self: center !important;
+  width: auto !important;
+  min-height: 0 !important;
+  margin-inline: auto !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
 }
