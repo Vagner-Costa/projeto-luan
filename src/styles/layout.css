@@ -46,6 +46,9 @@ header h1 {
   font-weight: 900;
   box-shadow: 0 10px 24px rgba(215,168,79,.20);
 }
+.table-line.no-table #tableLabelText {
+  display: none !important;
+}
 .hero-copy {
   width: 100%;
   margin: 10px auto 0;

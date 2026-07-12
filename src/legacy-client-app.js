@@ -2,13 +2,24 @@
 import { translations, generatedInterfaceTranslations, rewardInterfaceTranslations, translatorInterfaceTranslations } from "./data/translations/index.js";
 import { categoryOrder, fallbackImages, menuItems, englishMenuCopy, frenchMenuCopy, italianMenuCopy, generatedMenuCopies, staticMenuCopies } from "./data/menuItems.js";
 import { createCountryCodeSet, isCountrySelectable } from "./services/countryService.js";
-import { buildRewardQrUrl, renderRewardQrCanvas } from "./services/qrCodeService.js";
+import { buildRewardQrPayload, renderRewardQrCanvas } from "./services/qrCodeService.js";
 import { getStoredJson, getStoredNumber, setStoredJson, setStoredString } from "./services/storageService.js";
 import { translateFromDictionary } from "./services/translationService.js";
+import { fetchRedeemedRewardTickets, redeemRewardTicket, sendBillRequest, sendClientOrder, sendWaiterCall, syncClientCustomer } from "./services/clientApiService.js";
+import {
+  BASE_CURRENCY,
+  convertAmount,
+  createCurrencySnapshot,
+  getCustomerPriceDisplayFromBase,
+  renderCustomerPrice
+} from "./shared/services/currencyDisplayService.js";
+import { runSpherePortal } from "./shared/utils/spherePortal.js";
+import { warmRouteOnIdle } from "./shared/services/routeWarmupService.js";
 
 export function initClientApp() {
   if (window.__clienteAppStarted) return;
   window.__clienteAppStarted = true;
+  warmRouteOnIdle("/admin.html");
   let countries = { ...baseCountries };
 
 
@@ -32,8 +43,51 @@ export function initClientApp() {
     Object.entries(translatorInterfaceTranslations).forEach(([lang, copy]) => {
       generatedInterfaceTranslations[lang] = { ...(generatedInterfaceTranslations[lang] || {}), ...copy };
     });
+    const orderPreparingBillBlockedCopy = {
+      pt: "Seu pedido ainda está em preparo. Chame o garçom para fechar a conta.",
+      en: "Your order is still being prepared. Please call the waiter to close the bill.",
+      es: "Tu pedido aún está en preparación. Llama al camarero para cerrar la cuenta.",
+      it: "Il tuo ordine è ancora in preparazione. Chiama il cameriere per chiudere il conto.",
+      fr: "Votre commande est encore en préparation. Appelez le serveur pour clôturer l'addition.",
+      de: "Ihre Bestellung wird noch vorbereitet. Bitte rufen Sie den Kellner, um die Rechnung zu schließen.",
+      ru: "Ваш заказ еще готовится. Позовите официанта, чтобы закрыть счет.",
+      nl: "Je bestelling wordt nog bereid. Roep de ober om de rekening af te sluiten.",
+      zh: "您的订单仍在准备中。请呼叫服务员结账。",
+      ja: "ご注文はまだ準備中です。会計のためにスタッフをお呼びください。",
+      ko: "주문이 아직 준비 중입니다. 계산을 위해 직원을 호출해 주세요.",
+      ar: "لا يزال طلبك قيد التحضير. يرجى استدعاء النادل لإغلاق الحساب.",
+      pl: "Twoje zamówienie jest nadal przygotowywane. Poproś kelnera o zamknięcie rachunku.",
+      sv: "Din beställning förbereds fortfarande. Kalla på servitören för att stänga notan.",
+      tr: "Siparişiniz hâlâ hazırlanıyor. Hesabı kapatmak için garsonu çağırın."
+    };
+    Object.entries(orderPreparingBillBlockedCopy).forEach(([lang, text]) => {
+      generatedInterfaceTranslations[lang] = {
+        ...(generatedInterfaceTranslations[lang] || {}),
+        orderPreparingBillBlocked: text
+      };
+    });
+    const clientRegisterCopy = {
+      pt: { fullName: "Nome completo", phoneLogin: "Telefone/Login", confirmPassword: "Confirmar senha", passwordMismatch: "As senhas não conferem.", updateRegistration: "Atualizar cadastro", clientLoginTitle: "Entrar como cliente", clientLoginSubtitle: "Entre com seu telefone e senha para acessar seus benefícios.", clientSignupTitle: "Cadastre-se", clientSignupDesc: "Cadastre-se e tenha direito a benefícios.", signupButton: "Cadastrar", clientEnterButton: "Entrar", clientLoginInvalid: "Telefone ou senha inválidos.", clientRecoverSubtitle: "Digite o telefone do cadastro para recuperar sua senha.", clientProfileUpdated: "Cadastro atualizado." },
+      en: { fullName: "Full name", phoneLogin: "Phone/Login", confirmPassword: "Confirm password", passwordMismatch: "Passwords do not match.", updateRegistration: "Update registration", clientLoginTitle: "Client login", clientLoginSubtitle: "Enter your phone and password to access your benefits.", clientSignupTitle: "Register", clientSignupDesc: "Register and get access to benefits.", signupButton: "Register", clientEnterButton: "Log in", clientLoginInvalid: "Invalid phone or password.", clientRecoverSubtitle: "Enter your registered phone to recover your password.", clientProfileUpdated: "Registration updated." },
+      es: { fullName: "Nombre completo", phoneLogin: "Teléfono/Login", confirmPassword: "Confirmar contraseña", passwordMismatch: "Las contraseñas no coinciden.", updateRegistration: "Actualizar cadastro", clientLoginTitle: "Entrar como cliente", clientLoginSubtitle: "Ingresa tu teléfono y contraseña para acceder a tus beneficios.", clientSignupTitle: "Regístrate", clientSignupDesc: "Regístrate y accede a beneficios.", signupButton: "Registrar", clientEnterButton: "Entrar", clientLoginInvalid: "Teléfono o contraseña inválidos.", clientRecoverSubtitle: "Ingresa el teléfono registrado para recuperar tu contraseña.", clientProfileUpdated: "Cadastro actualizado." },
+      it: { fullName: "Nome completo", phoneLogin: "Telefono/Login", confirmPassword: "Conferma password", passwordMismatch: "Le password non coincidono.", updateRegistration: "Aggiorna registrazione", clientLoginTitle: "Accesso cliente", clientLoginSubtitle: "Inserisci telefono e password per accedere ai benefici.", clientSignupTitle: "Registrati", clientSignupDesc: "Registrati e ottieni i benefici.", signupButton: "Registrati", clientEnterButton: "Accedi", clientLoginInvalid: "Telefono o password non validi.", clientRecoverSubtitle: "Inserisci il telefono registrato per recuperare la password.", clientProfileUpdated: "Registrazione aggiornata." },
+      fr: { fullName: "Nom complet", phoneLogin: "Téléphone/Login", confirmPassword: "Confirmer le mot de passe", passwordMismatch: "Les mots de passe ne correspondent pas.", updateRegistration: "Mettre à jour l'inscription", clientLoginTitle: "Connexion client", clientLoginSubtitle: "Saisissez votre téléphone et mot de passe pour accéder aux avantages.", clientSignupTitle: "S'inscrire", clientSignupDesc: "Inscrivez-vous et profitez des avantages.", signupButton: "S'inscrire", clientEnterButton: "Connexion", clientLoginInvalid: "Téléphone ou mot de passe invalide.", clientRecoverSubtitle: "Saisissez le téléphone inscrit pour récupérer votre mot de passe.", clientProfileUpdated: "Inscription mise à jour." },
+      de: { fullName: "Vollständiger Name", phoneLogin: "Telefon/Login", confirmPassword: "Passwort bestätigen", passwordMismatch: "Die Passwörter stimmen nicht überein.", updateRegistration: "Registrierung aktualisieren", clientLoginTitle: "Kundenlogin", clientLoginSubtitle: "Geben Sie Telefon und Passwort ein, um Vorteile zu nutzen.", clientSignupTitle: "Registrieren", clientSignupDesc: "Registrieren Sie sich und erhalten Sie Vorteile.", signupButton: "Registrieren", clientEnterButton: "Anmelden", clientLoginInvalid: "Telefon oder Passwort ungültig.", clientRecoverSubtitle: "Geben Sie das registrierte Telefon ein, um Ihr Passwort wiederherzustellen.", clientProfileUpdated: "Registrierung aktualisiert." },
+      ru: { fullName: "Полное имя", phoneLogin: "Телефон/логин", confirmPassword: "Подтвердите пароль", passwordMismatch: "Пароли не совпадают.", updateRegistration: "Обновить регистрацию", clientLoginTitle: "Вход клиента", clientLoginSubtitle: "Введите телефон и пароль, чтобы получить доступ к преимуществам.", clientSignupTitle: "Зарегистрироваться", clientSignupDesc: "Зарегистрируйтесь и получите преимущества.", signupButton: "Регистрация", clientEnterButton: "Войти", clientLoginInvalid: "Неверный телефон или пароль.", clientRecoverSubtitle: "Введите зарегистрированный телефон для восстановления пароля.", clientProfileUpdated: "Регистрация обновлена." },
+      nl: { fullName: "Volledige naam", phoneLogin: "Telefoon/Login", confirmPassword: "Bevestig wachtwoord", passwordMismatch: "Wachtwoorden komen niet overeen.", updateRegistration: "Registratie bijwerken", clientLoginTitle: "Klantlogin", clientLoginSubtitle: "Voer telefoon en wachtwoord in voor je voordelen.", clientSignupTitle: "Registreren", clientSignupDesc: "Registreer en ontvang voordelen.", signupButton: "Registreren", clientEnterButton: "Inloggen", clientLoginInvalid: "Ongeldige telefoon of wachtwoord.", clientRecoverSubtitle: "Voer je geregistreerde telefoon in om je wachtwoord te herstellen.", clientProfileUpdated: "Registratie bijgewerkt." },
+      zh: { fullName: "全名", phoneLogin: "电话/登录", confirmPassword: "确认密码", passwordMismatch: "两次密码不一致。", updateRegistration: "更新注册信息", clientLoginTitle: "客户登录", clientLoginSubtitle: "输入电话和密码以访问权益。", clientSignupTitle: "注册", clientSignupDesc: "注册即可获得权益。", signupButton: "注册", clientEnterButton: "登录", clientLoginInvalid: "电话或密码无效。", clientRecoverSubtitle: "输入注册电话以找回密码。", clientProfileUpdated: "注册信息已更新。" },
+      ja: { fullName: "氏名", phoneLogin: "電話/ログイン", confirmPassword: "パスワード確認", passwordMismatch: "パスワードが一致しません。", updateRegistration: "登録情報を更新", clientLoginTitle: "顧客ログイン", clientLoginSubtitle: "特典にアクセスするには電話番号とパスワードを入力してください。", clientSignupTitle: "登録", clientSignupDesc: "登録して特典を受け取ります。", signupButton: "登録", clientEnterButton: "ログイン", clientLoginInvalid: "電話番号またはパスワードが無効です。", clientRecoverSubtitle: "パスワード回復のため登録電話番号を入力してください。", clientProfileUpdated: "登録情報を更新しました。" },
+      ko: { fullName: "이름", phoneLogin: "전화/로그인", confirmPassword: "비밀번호 확인", passwordMismatch: "비밀번호가 일치하지 않습니다.", updateRegistration: "등록 정보 수정", clientLoginTitle: "고객 로그인", clientLoginSubtitle: "혜택을 이용하려면 전화번호와 비밀번호를 입력하세요.", clientSignupTitle: "가입하기", clientSignupDesc: "가입하고 혜택을 받으세요.", signupButton: "가입", clientEnterButton: "로그인", clientLoginInvalid: "전화번호 또는 비밀번호가 올바르지 않습니다.", clientRecoverSubtitle: "비밀번호 복구를 위해 등록된 전화번호를 입력하세요.", clientProfileUpdated: "등록 정보가 수정되었습니다." },
+      ar: { fullName: "الاسم الكامل", phoneLogin: "الهاتف/تسجيل الدخول", confirmPassword: "تأكيد كلمة المرور", passwordMismatch: "كلمتا المرور غير متطابقتين.", updateRegistration: "تحديث التسجيل", clientLoginTitle: "دخول العميل", clientLoginSubtitle: "أدخل الهاتف وكلمة المرور للوصول إلى المزايا.", clientSignupTitle: "سجّل", clientSignupDesc: "سجّل لتحصل على المزايا.", signupButton: "تسجيل", clientEnterButton: "دخول", clientLoginInvalid: "الهاتف أو كلمة المرور غير صحيحة.", clientRecoverSubtitle: "أدخل هاتف التسجيل لاستعادة كلمة المرور.", clientProfileUpdated: "تم تحديث التسجيل." },
+      pl: { fullName: "Imię i nazwisko", phoneLogin: "Telefon/Login", confirmPassword: "Potwierdź hasło", passwordMismatch: "Hasła nie są zgodne.", updateRegistration: "Aktualizuj rejestrację", clientLoginTitle: "Logowanie klienta", clientLoginSubtitle: "Wpisz telefon i hasło, aby uzyskać dostęp do korzyści.", clientSignupTitle: "Zarejestruj się", clientSignupDesc: "Zarejestruj się i korzystaj z benefitów.", signupButton: "Zarejestruj", clientEnterButton: "Zaloguj", clientLoginInvalid: "Nieprawidłowy telefon lub hasło.", clientRecoverSubtitle: "Wpisz zarejestrowany telefon, aby odzyskać hasło.", clientProfileUpdated: "Rejestracja zaktualizowana." },
+      sv: { fullName: "Fullständigt namn", phoneLogin: "Telefon/Login", confirmPassword: "Bekräfta lösenord", passwordMismatch: "Lösenorden matchar inte.", updateRegistration: "Uppdatera registrering", clientLoginTitle: "Kundinloggning", clientLoginSubtitle: "Ange telefon och lösenord för att komma åt förmåner.", clientSignupTitle: "Registrera dig", clientSignupDesc: "Registrera dig och få förmåner.", signupButton: "Registrera", clientEnterButton: "Logga in", clientLoginInvalid: "Ogiltigt telefonnummer eller lösenord.", clientRecoverSubtitle: "Ange registrerad telefon för att återställa lösenordet.", clientProfileUpdated: "Registrering uppdaterad." },
+      tr: { fullName: "Ad soyad", phoneLogin: "Telefon/Giriş", confirmPassword: "Şifreyi onayla", passwordMismatch: "Şifreler eşleşmiyor.", updateRegistration: "Kaydı güncelle", clientLoginTitle: "Müşteri girişi", clientLoginSubtitle: "Avantajlara erişmek için telefon ve şifrenizi girin.", clientSignupTitle: "Kaydol", clientSignupDesc: "Kaydolun ve avantajlardan yararlanın.", signupButton: "Kaydol", clientEnterButton: "Giriş yap", clientLoginInvalid: "Telefon veya şifre geçersiz.", clientRecoverSubtitle: "Şifrenizi kurtarmak için kayıtlı telefonu girin.", clientProfileUpdated: "Kayıt güncellendi." }
+    };
+    Object.entries(clientRegisterCopy).forEach(([lang, copy]) => {
+      generatedInterfaceTranslations[lang] = { ...(generatedInterfaceTranslations[lang] || {}), ...copy };
+    });
     Object.entries(generatedInterfaceTranslations).forEach(([lang, copy]) => {
-      translations[lang] = { ...translations.en, ...copy, __uiReady: true };
+      translations[lang] = { ...translations.en, ...(translations[lang] || {}), ...copy, __uiReady: true };
     });
 
     translations.pt.countrySearchPlaceholder = "Pesquisar país...";
@@ -49,11 +103,14 @@ export function initClientApp() {
 
 
 
+    let restaurantCountryCode = "BR";
     const LOYALTY_VALUE_PER_STAMP_USD = 20;
     const WAITER_SERVICE_RATE = 0.10;
-
-
-
+    const ADMIN_TABLES_STORAGE_KEY = "esfera.admin.tables";
+    const CLIENT_TABLE_SESSION_KEY = "saborarteTableSession";
+    const CLIENT_CART_STORAGE_KEY = "saborarteCart";
+    const CLIENT_REWARDED_CLOSURES_KEY = "saborarteRewardedTableClosures";
+    const TABLE_TRANSFER_SESSION_KEY = "esfera_admin_table_transfers";
     function safeImage(item, index = 0) {
       return (item.images && item.images[index]) || (item.images && item.images[0]) || fallbackImages[item.category] || fallbackImages.mains;
     }
@@ -80,17 +137,27 @@ export function initClientApp() {
         item.ingredients[lang] = copy.ingredients;
       });
     });
+    const baseMenuItems = menuItems.map(item => structuredClone(item));
 
     let selectedCountry = "BR";
     let exchangeRates = {};
     let order = [];
     let confirmedOrder = [];
+    let serverTableBill = { totalUSD: 0, items: [] };
+    let lastKnownBillTotalUSD = 0;
     let summaryMode = "cart";
     let countryFilterQuery = "";
+    let currentTableSession = resolveActiveTableSession(validateTableQrSession() || getStoredJson(CLIENT_TABLE_SESSION_KEY, null));
+    const closedTableSessionTokens = new Set();
+    let adminMenuCategories = [];
+    order = readPersistedOrder();
+    let orderSending = false;
+    let tableSessionHeartbeatTimer = null;
+    let tableSessionVisibilityListenerBound = false;
     let forceEnglishLanguage = sessionStorage.getItem("saborarteForceEnglishLanguage") === "1";
     const speechTranslationCache = new Map();
     const languageAssetPromises = new Map();
-    const LANGUAGE_CACHE_VERSION = "2026-07-06-i18n-v8";
+    const LANGUAGE_CACHE_VERSION = "2026-07-10-i18n-v10";
 
     const countrySelect = document.getElementById("countrySelect");
     const countrySelectLabel = document.getElementById("countrySelectLabel");
@@ -112,10 +179,15 @@ export function initClientApp() {
     const orderCount = document.getElementById("orderCount");
     const billChip = document.getElementById("billChip");
     const billChipTotal = document.getElementById("billChipTotal");
+    const tableLine = document.getElementById("tableLine");
+    const tableLabelText = document.getElementById("tableLabelText");
+    const tableNumberText = document.getElementById("tableNumberText");
     const orderSummaryOverlay = document.getElementById("orderSummaryOverlay");
     const orderSummaryList = document.getElementById("orderSummaryList");
     const orderSummaryTotal = document.getElementById("orderSummaryTotal");
     const confirmOrderBtn = document.getElementById("confirmOrderBtn");
+    const summaryOkBtn = document.getElementById("summaryOkBtn");
+    const closeSummaryBtn = document.getElementById("closeSummaryBtn");
     const clearOrderBtn = document.getElementById("clearOrderBtn");
     const summaryWaiterBtn = document.getElementById("summaryWaiterBtn");
     const summaryPayBtn = document.getElementById("summaryPayBtn");
@@ -123,6 +195,7 @@ export function initClientApp() {
     const appModalTitle = document.getElementById("appModalTitle");
     const appModalText = document.getElementById("appModalText");
     const appModalActions = document.getElementById("appModalActions");
+    const appModalClose = document.getElementById("appModalClose");
     const youtubeModalOverlay = document.getElementById("youtubeModalOverlay");
     const youtubeModalFrame = document.getElementById("youtubeModalFrame");
     const youtubeModalTitle = document.getElementById("youtubeModalTitle");
@@ -159,12 +232,24 @@ export function initClientApp() {
         .some(overlay => overlay && overlay.classList.contains("open"));
     }
 
+    function isInsideOpenPopup(target) {
+      return Boolean(target?.closest?.(
+        ".order-summary-overlay.open, .app-modal-overlay.open, .reward-overlay.open, .login-overlay.open, .youtube-modal-overlay.open"
+      ));
+    }
+
     function updatePopupState() {
       const popupOpen = hasOpenPopup();
       document.body.classList.toggle("popup-open", popupOpen);
+      document.documentElement.classList.toggle("popup-open", popupOpen);
       if (backToTop) {
         backToTop.classList.toggle("show", !popupOpen && window.scrollY > 450);
       }
+    }
+
+    function blockBackgroundPopupScroll(event) {
+      if (!hasOpenPopup() || isInsideOpenPopup(event.target)) return;
+      event.preventDefault();
     }
 
     [orderSummaryOverlay, appModalOverlay, rewardOverlay, loginOverlay, youtubeModalOverlay]
@@ -173,10 +258,14 @@ export function initClientApp() {
         new MutationObserver(updatePopupState).observe(overlay, { attributes: true, attributeFilter: ["class"] });
       });
 
+    window.addEventListener("touchmove", blockBackgroundPopupScroll, { passive: false });
+    window.addEventListener("wheel", blockBackgroundPopupScroll, { passive: false });
+
     function closeSiteIntro() {
       if (!siteIntroOverlay) return;
       if (siteIntroOverlay.dataset.closing === "1") return;
       siteIntroOverlay.dataset.closing = "1";
+      window.__saborarteIntroActive = false;
       sessionStorage.setItem("saborarteIntroSeen", "1");
       siteIntroVideo?.pause?.();
       siteIntroOverlay.classList.remove("is-playing");
@@ -188,32 +277,110 @@ export function initClientApp() {
     function setupSiteIntro() {
       if (!siteIntroOverlay) return;
       const forceIntro = new URLSearchParams(window.location.search).get("intro") === "1";
+      const mustRunIntroBeforeSignup = !new URLSearchParams(window.location.search).get("rewardCode") && !getCustomer();
+      if (mustRunIntroBeforeSignup) {
+        sessionStorage.removeItem("saborarteIntroSeen");
+      }
       const alreadySeen = sessionStorage.getItem("saborarteIntroSeen") === "1";
-      if (alreadySeen && !forceIntro) {
+      if (alreadySeen && !forceIntro && !mustRunIntroBeforeSignup) {
+        window.__saborarteIntroActive = false;
         siteIntroOverlay.remove();
         return;
       }
+      window.__saborarteIntroActive = true;
       document.body.classList.add("intro-active");
+      let introVideoRequested = false;
+      let introVideoStarting = false;
+      if (siteIntroVideo) {
+        siteIntroVideo.muted = false;
+        siteIntroVideo.defaultMuted = false;
+        siteIntroVideo.volume = 1;
+        siteIntroVideo.removeAttribute("muted");
+        siteIntroVideo.playsInline = true;
+        siteIntroVideo.setAttribute("playsinline", "");
+        siteIntroVideo.setAttribute("webkit-playsinline", "");
+      }
       introSkipBtn?.addEventListener("click", closeSiteIntro);
       introContactBtn?.addEventListener("click", () => {
         const message = encodeURIComponent("Olá, gostaria de saber mais sobre a solução da Esfera cardápio inteligente!");
         window.open(`https://wa.me/5512974041474?text=${message}`, "_blank", "noopener,noreferrer");
       });
       siteIntroVideo?.addEventListener("ended", closeSiteIntro);
-      siteIntroVideo?.addEventListener("error", closeSiteIntro);
-      introStartBtn?.addEventListener("click", async () => {
+      siteIntroVideo?.addEventListener("error", () => {
+        if (introVideoRequested) closeSiteIntro();
+      });
+      const startIntroVideo = async event => {
+        event?.preventDefault?.();
+        if (!siteIntroVideo || introVideoStarting || siteIntroOverlay.classList.contains("is-playing")) return;
+        introVideoStarting = true;
+        introVideoRequested = true;
         siteIntroOverlay.classList.add("is-playing");
         try {
-          siteIntroVideo.currentTime = 0;
-          await siteIntroVideo.play();
+          siteIntroVideo.muted = false;
+          siteIntroVideo.defaultMuted = false;
+          siteIntroVideo.volume = 1;
+          siteIntroVideo.removeAttribute("muted");
+          siteIntroVideo.setAttribute("playsinline", "");
+          siteIntroVideo.setAttribute("webkit-playsinline", "");
+          const introVideoSrc = siteIntroVideo.dataset.src || "/intro/site-home-transition.mp4";
+          const currentVideoSrc = siteIntroVideo.getAttribute("src") || "";
+          if (!currentVideoSrc || !currentVideoSrc.includes(introVideoSrc)) {
+            siteIntroVideo.setAttribute("src", introVideoSrc);
+          }
+          siteIntroVideo.load();
+          if (siteIntroVideo.readyState > 0) {
+            try {
+              siteIntroVideo.currentTime = 0;
+            } catch {}
+          }
+          try {
+            await siteIntroVideo.play();
+          } catch (firstPlayError) {
+            await new Promise((resolve, reject) => {
+              const timeout = window.setTimeout(resolve, 900);
+              siteIntroVideo.addEventListener("loadeddata", () => {
+                window.clearTimeout(timeout);
+                resolve();
+              }, { once: true });
+              siteIntroVideo.addEventListener("canplay", () => {
+                window.clearTimeout(timeout);
+                resolve();
+              }, { once: true });
+              siteIntroVideo.addEventListener("error", () => {
+                window.clearTimeout(timeout);
+                reject(firstPlayError);
+              }, { once: true });
+            });
+            await siteIntroVideo.play();
+          }
         } catch {
-          closeSiteIntro();
+          introVideoRequested = false;
+          introVideoStarting = false;
+          siteIntroOverlay.classList.remove("is-playing");
         }
+      };
+      introStartBtn?.addEventListener("touchend", startIntroVideo, { passive: false });
+      introStartBtn?.addEventListener("click", startIntroVideo);
+      window.addEventListener("esfera:orientation-restored", () => {
+        if (!window.__saborarteIntroActive || !siteIntroOverlay?.isConnected) return;
+        document.body.classList.add("intro-active");
+        siteIntroOverlay.classList.add("is-restoring-orientation");
+        siteIntroOverlay.scrollTop = 0;
+        window.requestAnimationFrame(() => {
+          siteIntroOverlay.style.transform = "translateZ(0)";
+          siteIntroOverlay.getBoundingClientRect();
+          window.requestAnimationFrame(() => {
+            siteIntroOverlay.style.transform = "";
+            window.setTimeout(() => {
+              siteIntroOverlay.classList.remove("is-restoring-orientation");
+            }, 220);
+          });
+        });
       });
     }
 
     const approvedExperienceLangs = new Set(["pt", "en", "es", "it", "fr", "de", "ru", "nl", "zh", "ja", "ko", "ar", "pl", "sv", "tr"]);
-    const manualExperienceLangs = new Set(["pt", "en", "es", "de", "fr", "it"]);
+    const manualExperienceLangs = new Set(approvedExperienceLangs);
     approvedExperienceLangs.forEach(lang => {
       if (!translations[lang]) translations[lang] = { ...translations.en };
     });
@@ -345,12 +512,36 @@ export function initClientApp() {
       return translateKey(key, fallback);
     }
 
+    function escapeHtml(value = "") {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function getDishText(item, lang = getAppLang()) {
       return item.texts[lang] || item.texts.en || item.texts.pt;
     }
 
     function getDishIngredients(item, lang = getAppLang()) {
       return item.ingredients[lang] || item.ingredients.en || item.ingredients.pt || {};
+    }
+
+    function getOrderItemDisplayName(orderItem, lang = getAppLang()) {
+      const menuItem = menuItems.find(item => String(item.id) === String(orderItem?.itemId));
+      const menuText = menuItem ? getDishText(menuItem, lang) : null;
+      const orderTexts = orderItem?.texts && typeof orderItem.texts === "object" ? orderItem.texts : {};
+      return menuText?.name
+        || orderTexts[lang]?.name
+        || orderTexts.en?.name
+        || orderTexts.pt?.name
+        || orderItem?.displayName
+        || orderItem?.itemName
+        || orderItem?.name
+        || orderItem?.itemId
+        || "";
     }
 
     function getLanguageCacheKey(lang) {
@@ -464,30 +655,33 @@ export function initClientApp() {
     }
 
     async function ensureMenuLanguageAssets(lang) {
-      if (!approvedExperienceLangs.has(lang) || staticMenuLangs.has(lang)) return;
+      if (!approvedExperienceLangs.has(lang)) return;
       if (applyCachedLanguageAssets(lang, "menu")) return;
-      if (translations[lang]?.__menuReady) return;
+      const menuReady = menuItems.every(item => item.texts?.[lang] && item.ingredients?.[lang]);
+      if (translations[lang]?.__menuReady && menuReady) return;
       const promiseKey = `${lang}:menu`;
       if (languageAssetPromises.has(promiseKey)) return languageAssetPromises.get(promiseKey);
 
       const promise = (async () => {
         await Promise.all(menuItems.map(async item => {
           if (!item.texts[lang]) {
-            const source = item.texts.en || item.texts.pt;
+            const sourceLang = item.texts.en ? "en" : "pt";
+            const source = item.texts[sourceLang] || item.texts.pt || item.texts.en || {};
             const [name, description, pairing, intolerance] = await Promise.all([
-              translateForSpeech(source.name, "en", lang),
-              translateForSpeech(source.description, "en", lang),
-              translateForSpeech(source.pairing, "en", lang),
-              translateForSpeech(source.intolerance, "en", lang)
+              translateForSpeech(source.name, sourceLang, lang),
+              translateForSpeech(source.description, sourceLang, lang),
+              translateForSpeech(source.pairing, sourceLang, lang),
+              translateForSpeech(source.intolerance, sourceLang, lang)
             ]);
             item.texts[lang] = { name, description, pairing, intolerance };
           }
           if (!item.ingredients[lang]) {
-            const sourceIngredients = item.ingredients.en || item.ingredients.pt || {};
+            const sourceLang = item.ingredients.en ? "en" : "pt";
+            const sourceIngredients = item.ingredients[sourceLang] || item.ingredients.pt || item.ingredients.en || {};
             const translatedPairs = await Promise.all(Object.entries(sourceIngredients).map(async ([name, description]) => {
               const [translatedName, translatedDescription] = await Promise.all([
-                translateForSpeech(name, "en", lang),
-                translateForSpeech(description, "en", lang)
+                translateForSpeech(name, sourceLang, lang),
+                translateForSpeech(description, sourceLang, lang)
               ]);
               return [translatedName, translatedDescription];
             }));
@@ -509,20 +703,29 @@ export function initClientApp() {
     }
 
     function isMenuLanguageReady(lang) {
-      return staticMenuLangs.has(lang) || translations[lang]?.__menuReady || applyCachedLanguageAssets(lang, "menu");
+      const allMenuItemsReady = menuItems.every(item => item.texts?.[lang] && item.ingredients?.[lang]);
+      return (staticMenuLangs.has(lang) && allMenuItemsReady) || translations[lang]?.__menuReady || applyCachedLanguageAssets(lang, "menu");
     }
 
     function showLanguageLoading(lang) {
       if (!languageLoadingOverlay) return;
       document.documentElement.dataset.appLang = lang;
       if (languageLoadingTitle) {
-        languageLoadingTitle.textContent = translations[lang]?.loadingLanguage || translations.en?.loadingLanguage || "Preparing language";
+        languageLoadingTitle.textContent = "";
       }
       languageLoadingOverlay.classList.add("open");
     }
 
     function hideLanguageLoading() {
       languageLoadingOverlay?.classList.remove("open");
+    }
+
+    function withTimeout(promise, ms = 1200) {
+      let timeoutId;
+      const timeout = new Promise(resolve => {
+        timeoutId = window.setTimeout(() => resolve(null), ms);
+      });
+      return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timeoutId));
     }
 
     function normalizeSearch(text) {
@@ -535,6 +738,26 @@ export function initClientApp() {
       return [...normalizedCode]
         .map(letter => String.fromCodePoint(127397 + letter.charCodeAt(0)))
         .join("");
+    }
+
+    function countryFlagImage(code) {
+      const normalizedCode = String(code || "").toLowerCase();
+      return /^[a-z]{2}$/.test(normalizedCode)
+        ? `https://flagcdn.com/w40/${normalizedCode}.png`
+        : "";
+    }
+
+    function createCountryFlagImage(code, className = "country-flag-img") {
+      const img = document.createElement("img");
+      img.className = className;
+      img.src = countryFlagImage(code);
+      img.alt = String(code || "").toUpperCase();
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.onerror = () => {
+        img.replaceWith(document.createTextNode(countryFlag(code)));
+      };
+      return img;
     }
 
 
@@ -679,12 +902,35 @@ export function initClientApp() {
       try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 1800);
-        const response = await fetch("https://open.er-api.com/v6/latest/USD", { signal: controller.signal });
+        const response = await fetch("/api/exchange-rates", { signal: controller.signal, cache: "no-store" });
         clearTimeout(timeout);
         const data = await response.json();
         exchangeRates = data.rates || {};
       } catch {
-        exchangeRates = { BRL: 5, PYG: 7300, ARS: 900, EUR: 0.92 };
+        exchangeRates = {};
+      }
+    }
+
+    async function loadRestaurantSettings() {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 1800);
+        const response = await fetch("/api/restaurant", { signal: controller.signal, cache: "no-store" });
+        clearTimeout(timeout);
+        if (!response.ok) return;
+        const data = await response.json();
+        const code = String(data.countryCode || "").toUpperCase();
+        if (countries[code] && isSelectableCountry(code)) {
+          restaurantCountryCode = code;
+        }
+      } catch (e) {}
+    }
+
+    async function refreshRestaurantSettings() {
+      const previousCountry = restaurantCountryCode;
+      await loadRestaurantSettings();
+      if (previousCountry !== restaurantCountryCode) {
+        await renderWhenLanguageReady();
       }
     }
 
@@ -720,33 +966,42 @@ export function initClientApp() {
       }
     }
 
+    function getRestaurantLocale() {
+      return resolveLocale(restaurantCountryCode);
+    }
+
     function formatPrice(priceUSD) {
-      const resolvedLocale = resolveLocale(selectedCountry);
-      const rate = exchangeRates[resolvedLocale.currency] || 1;
-      const converted = priceUSD * rate;
-      let convertedPrice;
-
-      if (resolvedLocale.currency === "PYG") {
-        convertedPrice = `₲ ${Math.round(converted).toLocaleString("es-PY")}`;
-      } else if (resolvedLocale.currency === "ARS") {
-        convertedPrice = `AR$ ${Math.round(converted).toLocaleString("es-AR")}`;
-      } else {
-        try {
-          convertedPrice = new Intl.NumberFormat(resolvedLocale.locale, {
-            style: "currency",
-            currency: resolvedLocale.currency
-          }).format(converted);
-        } catch (e) {
-          convertedPrice = `${resolvedLocale.currency} ${converted.toFixed(2)}`;
+      const restaurantLocale = getRestaurantLocale();
+      const customerLocale = resolveLocale(selectedCountry);
+      const display = getCustomerPriceDisplayFromBase(
+        priceUSD,
+        restaurantLocale.currency,
+        customerLocale.currency,
+        {
+          exchangeRates,
+          restaurantLocale: restaurantLocale.locale,
+          customerLocale: customerLocale.locale
         }
-      }
-
-      return `US$ ${priceUSD.toFixed(2)} · ${convertedPrice}`;
+      );
+      return renderCustomerPrice(display);
     }
 
     function formatPriceWithCurrencyCode(priceUSD) {
-      const resolvedLocale = resolveLocale(selectedCountry);
-      return `${formatPrice(priceUSD)} (${resolvedLocale.currency})`;
+      return formatPrice(priceUSD);
+    }
+
+    function createOrderCurrencySnapshot(totalUSD) {
+      const restaurantLocale = getRestaurantLocale();
+      const customerLocale = resolveLocale(selectedCountry);
+      return createCurrencySnapshot({
+        amount: totalUSD,
+        sourceCurrency: BASE_CURRENCY,
+        restaurantCurrency: restaurantLocale.currency,
+        customerCurrency: customerLocale.currency,
+        exchangeRates,
+        customerCountry: selectedCountry,
+        restaurantCountry: restaurantCountryCode
+      });
     }
 
     function renderCountryWidget({ select, label, search, reset, list }) {
@@ -761,7 +1016,10 @@ export function initClientApp() {
       search.innerHTML = "";
       const selectedPrimary = document.createElement("span");
       selectedPrimary.className = "country-selected-primary";
-      selectedPrimary.textContent = `${selectedCountryData.flag || countryFlag(selectedCountry)} ${selectedCountryData.nativeName || selectedCountryData.label}`;
+      selectedPrimary.append(
+        createCountryFlagImage(selectedCountry),
+        document.createTextNode(` ${selectedCountryData.nativeName || selectedCountryData.label}`)
+      );
       const selectedSecondary = document.createElement("small");
       selectedSecondary.className = "country-selected-secondary";
       selectedSecondary.textContent = getCountrySecondaryLabel(selectedCountry, selectedCountryData, lang);
@@ -819,7 +1077,10 @@ export function initClientApp() {
         const labelWrap = document.createElement("span");
         labelWrap.className = "country-option-label";
         const primary = document.createElement("strong");
-        primary.textContent = `${country.flag || countryFlag(code)} ${country.nativeName || country.label}`;
+        primary.append(
+          createCountryFlagImage(code),
+          document.createTextNode(` ${country.nativeName || country.label}`)
+        );
         const secondary = document.createElement("span");
         secondary.textContent = getCountrySecondaryLabel(code, country, lang);
         labelWrap.append(primary, secondary);
@@ -867,7 +1128,21 @@ export function initClientApp() {
     }
 
 
-    function categoryIcon(category) {
+    function categoryIcon(category, label = "") {
+      const normalizedLabel = `${category} ${label}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      if (normalizedLabel.includes("kids") || normalizedLabel.includes("crianca") || normalizedLabel.includes("infantil")) {
+        return `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8.3 10.8a3.7 3.7 0 0 1 7.4 0" />
+            <path d="M6.8 11.2h10.4" />
+            <path d="M8.7 11.3c0 2.7 1.5 4.8 3.3 4.8s3.3-2.1 3.3-4.8" />
+            <circle cx="12" cy="9.8" r="1.35" />
+            <path d="M7.1 11.4c-1.9.2-3.3 1.4-3.3 3.1 0 1.8 1.6 3.2 3.6 3.2 1.5 0 2.7-.7 3.2-1.8" />
+            <path d="M16.9 11.4c1.9.2 3.3 1.4 3.3 3.1 0 1.8-1.6 3.2-3.6 3.2-1.5 0-2.7-.7-3.2-1.8" />
+            <path d="M9.6 18.6h4.8" />
+          </svg>
+        `;
+      }
       return {
         starters: `
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -911,10 +1186,25 @@ export function initClientApp() {
       const lang = getAppLang();
       categoryBar.innerHTML = "";
 
-      categoryOrder.forEach(category => {
+      const hasAdminCategories = adminMenuCategories.length > 0;
+      const hiddenCategories = new Set(adminMenuCategories.filter(item => item.active === false).map(item => item.id));
+      const activeAdminCategoryIds = hasAdminCategories
+        ? adminMenuCategories.filter(item => item.active !== false).map(item => item.id)
+        : categoryOrder;
+      const groupedCategoryIds = menuItems
+        .map(item => item.category)
+        .filter(category => !hiddenCategories.has(category));
+      const visibleCategories = [...new Set([...activeAdminCategoryIds, ...groupedCategoryIds])];
+
+      visibleCategories.forEach(category => {
+        const adminCategory = adminMenuCategories.find(item => item.id === category);
         const button = document.createElement("button");
         button.type = "button";
-        button.innerHTML = `<span class="cat-icon">${categoryIcon(category)}</span><span>${translateKey(category, category, lang)}</span>`;
+        if (adminCategory?.color) button.style.setProperty("--category-color", adminCategory.color);
+        const categoryLabel = categoryOrder.includes(category)
+          ? translateKey(category, adminCategory?.name || category, lang)
+          : (adminCategory?.name || translateKey(category, category, lang));
+        button.innerHTML = `<span class="cat-icon">${categoryIcon(category, categoryLabel)}</span><span>${categoryLabel}</span>`;
 
         button.onclick = () => {
           const section = document.getElementById(`section-${category}`);
@@ -935,9 +1225,612 @@ export function initClientApp() {
         element.textContent = translateKey(key, element.textContent, lang);
       });
 
+      updateTableNumberDisplay();
       backToTop.setAttribute("aria-label", translateKey("backToTop", "Back to top", lang));
       rewardXBtn?.setAttribute("aria-label", translateKey("rewardClose", "Close", lang));
       youtubeModalClose?.setAttribute("aria-label", translateKey("closeVideo", translateKey("rewardClose", "Close", lang), lang));
+    }
+
+    function getCurrentTableNumber() {
+      currentTableSession = resolveActiveTableSession(currentTableSession);
+      return Number(currentTableSession?.activeTableNumber || currentTableSession?.tableNumber) || 12;
+    }
+
+    function getCurrentTableDisplayText() {
+      currentTableSession = resolveActiveTableSession(currentTableSession);
+      const tableNumber = Number(currentTableSession?.activeTableNumber || currentTableSession?.tableNumber || 0);
+      return tableNumber > 0 ? String(tableNumber) : translateKey("noTable", "Sem mesa");
+    }
+
+    function hasActiveTableSession() {
+      currentTableSession = resolveActiveTableSession(currentTableSession);
+      return Boolean(currentTableSession?.token && Number(currentTableSession?.activeTableNumber || currentTableSession?.tableNumber || 0) > 0);
+    }
+
+    let noTableWarningSuppressedUntil = 0;
+
+    function suppressNoTableWarning(ms = 650) {
+      noTableWarningSuppressedUntil = Date.now() + ms;
+    }
+
+    function hasAllowedNoTableOverlayOpen() {
+      return Boolean(
+        loginOverlay?.classList.contains("open") ||
+        rewardOverlay?.classList.contains("open")
+      );
+    }
+
+    function shouldSuppressNoTableWarning() {
+      return hasAllowedNoTableOverlayOpen() || Date.now() < noTableWarningSuppressedUntil;
+    }
+
+    function showScanQrRequiredModal() {
+      if (shouldSuppressNoTableWarning()) return;
+      if (rewardOverlay?.classList.contains("open")) return;
+      if (loginOverlay?.classList.contains("open")) return;
+      if (appModalOverlay?.classList.contains("open")) return;
+      const lang = getAppLang();
+      showAppModal({
+        title: translateKey("noTable", "Sem mesa", lang),
+        text: translateKey("scanQrRequired", "Escaneie o QR Code da mesa para abrir uma mesa novamente.", lang),
+        confirmText: translateKey("ok", "OK", lang)
+      });
+    }
+
+    function showTableUnavailableModal() {
+      const lang = getAppLang();
+      showAppModal({
+        title: translateKey("tableUnavailableTitle", "tableUnavailableTitle", lang),
+        text: translateKey("tableUnavailableText", "tableUnavailableText", lang),
+        confirmText: translateKey("ok", "OK", lang)
+      });
+    }
+
+    function guardActiveTableSession() {
+      if (hasActiveTableSession()) return true;
+      showScanQrRequiredModal();
+      return false;
+    }
+
+    function updateTableNumberDisplay() {
+      currentTableSession = resolveActiveTableSession(currentTableSession);
+      const hasTable = Number(currentTableSession?.activeTableNumber || currentTableSession?.tableNumber || 0) > 0;
+      tableLine?.classList.toggle("has-table", hasTable);
+      tableLine?.classList.toggle("no-table", !hasTable);
+      if (tableLabelText) tableLabelText.hidden = !hasTable;
+      if (tableNumberText) tableNumberText.textContent = hasTable ? getCurrentTableDisplayText() : translateKey("noTable", "Sem mesa");
+    }
+
+    function resolveActiveTableSession(session) {
+      if (!session) return null;
+      const fallbackSession = session.fallbackSession || null;
+      const transfer = getTableTransfer(session);
+      const nextSession = transfer ? {
+        ...session,
+        activeTableId: transfer.toTableId || session.tableId,
+        activeTableNumber: Number(transfer.toTableNumber) || Number(session.tableNumber) || 12,
+        transferredFromTableId: transfer.fromTableId || session.tableId,
+        transferredFromTableNumber: Number(transfer.fromTableNumber) || Number(session.tableNumber) || 12,
+        transferredAt: transfer.transferredAt || session.transferredAt || ""
+      } : {
+        ...session,
+        activeTableId: session.tableId,
+        activeTableNumber: Number(session.tableNumber) || 12
+      };
+      const storedSession = { ...nextSession };
+      delete storedSession.fallbackSession;
+      setStoredJson(CLIENT_TABLE_SESSION_KEY, storedSession);
+      return fallbackSession ? { ...storedSession, fallbackSession } : storedSession;
+    }
+
+    function getTableTransfer(session) {
+      if (!session?.token) return null;
+      const transfers = getStoredJson(TABLE_TRANSFER_SESSION_KEY, {});
+      if (!transfers || typeof transfers !== "object") return null;
+      return transfers[session.token] || null;
+    }
+
+    function clearLocalTableTransfer(token) {
+      if (!token) return;
+      const transfers = getStoredJson(TABLE_TRANSFER_SESSION_KEY, {});
+      if (!transfers || typeof transfers !== "object" || !transfers[token]) return;
+      delete transfers[token];
+      setStoredJson(TABLE_TRANSFER_SESSION_KEY, transfers);
+    }
+
+    function createClientTableSessionToken(qrToken) {
+      const suffix = Math.random().toString(36).slice(2, 10);
+      return `${qrToken || "mesa"}:${Date.now().toString(36)}:${suffix}`;
+    }
+
+    function resolveQrClientSessionToken(previousSession, qrToken, tableId, tableNumber) {
+      if (previousSession?.token && Number(previousSession?.activeTableNumber || previousSession?.tableNumber || 0) > 0) {
+        return previousSession.token;
+      }
+      const sameQr = previousSession?.qrToken === qrToken
+        && String(previousSession?.tableId || "") === String(tableId || "")
+        && Number(previousSession?.tableNumber || 0) === Number(tableNumber || 0);
+      return sameQr && previousSession?.token
+        ? previousSession.token
+        : createClientTableSessionToken(qrToken);
+    }
+
+    function clearTableQrParamsFromUrl() {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("tableQr") !== "1") return;
+        ["tableQr", "restaurantId", "tableId", "tableNumber", "tableToken"].forEach(key => {
+          url.searchParams.delete(key);
+        });
+        const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState({}, "", cleanUrl || window.location.pathname);
+      } catch {}
+    }
+
+    function getClientCartKey(session = currentTableSession) {
+      return `${CLIENT_CART_STORAGE_KEY}:${session?.token || "default"}`;
+    }
+
+    function readPersistedOrder(session = currentTableSession) {
+      const savedOrder = getStoredJson(getClientCartKey(session), []);
+      if (!Array.isArray(savedOrder)) return [];
+      return savedOrder
+        .map(item => {
+          const menuItem = menuItems.find(entry => entry.id === item?.itemId);
+          const qty = Math.max(1, Math.floor(Number(item?.qty || 1)));
+          const priceUSD = Number(menuItem?.priceUSD ?? item?.priceUSD ?? 0);
+          return {
+            id: item?.id || Date.now() + Math.random(),
+            itemId: item?.itemId || "",
+            qty,
+            note: item?.note || "",
+            priceUSD
+          };
+        })
+        .filter(item => item.itemId && item.priceUSD > 0);
+    }
+
+    function persistOrder(session = currentTableSession) {
+      const key = getClientCartKey(session);
+      try {
+        if (order.length) {
+          setStoredJson(key, order);
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch {}
+    }
+
+    function clearPersistedOrder(session = currentTableSession) {
+      try {
+        localStorage.removeItem(getClientCartKey(session));
+      } catch {}
+    }
+
+    async function refreshTableTransferFromApi(session = currentTableSession) {
+      if (!session?.token) return null;
+      if (closedTableSessionTokens.has(session.token)) return null;
+      try {
+        const response = await fetch(`/api/table-transfers/${encodeURIComponent(session.token)}`, { cache: "no-store" });
+        if (!response.ok) {
+          clearLocalTableTransfer(session.token);
+          currentTableSession = resolveActiveTableSession(session);
+          updateTableNumberDisplay();
+          return null;
+        }
+        const transfer = await response.json();
+        const transfers = getStoredJson(TABLE_TRANSFER_SESSION_KEY, {});
+        transfers[session.token] = transfer;
+        setStoredJson(TABLE_TRANSFER_SESSION_KEY, transfers);
+        currentTableSession = resolveActiveTableSession(session);
+        updateTableNumberDisplay();
+        return transfer;
+      } catch {
+        return null;
+      }
+    }
+
+    async function refreshServerTableBill(session = currentTableSession) {
+      if (!session?.token) return null;
+      if (closedTableSessionTokens.has(session.token)) return null;
+      try {
+        await refreshTableTransferFromApi(session);
+        const activeSession = resolveActiveTableSession(currentTableSession || session);
+        if (closedTableSessionTokens.has(activeSession?.token)) return null;
+        const response = await fetch("/api/admin/table-state", { cache: "no-store" });
+        if (!response.ok) return null;
+        const tables = await response.json();
+        let table = Array.isArray(tables)
+          ? tables.find(item => item?.active !== false && Number(item.number) === Number(activeSession.activeTableNumber || activeSession.tableNumber))
+          : null;
+        const tokenTable = Array.isArray(tables)
+          ? tables.find(item => item?.active !== false && String(item.activeSessionToken || "") === String(activeSession.token || ""))
+          : null;
+        const selectedTableLooksClosed = table
+          && (["free", "reserved", "cleaning"].includes(String(table.status || ""))
+            || (table.activeSessionToken && table.activeSessionToken !== activeSession.token));
+        if (tokenTable && (!table || selectedTableLooksClosed || Number(tokenTable.number) !== Number(table.number))) {
+          const transfers = getStoredJson(TABLE_TRANSFER_SESSION_KEY, {});
+          transfers[activeSession.token] = {
+            fromTableId: activeSession.tableId || "",
+            fromTableNumber: Number(activeSession.tableNumber || 0),
+            toTableId: tokenTable.id || activeSession.activeTableId || "",
+            toTableNumber: Number(tokenTable.number || 0),
+            transferredAt: tokenTable.transferredAt || new Date().toISOString()
+          };
+          setStoredJson(TABLE_TRANSFER_SESSION_KEY, transfers);
+          currentTableSession = resolveActiveTableSession(activeSession);
+          updateTableNumberDisplay();
+          table = tokenTable;
+        }
+        if (!table) return null;
+        const tableSessionClosed = ["free", "reserved", "cleaning"].includes(String(table.status || ""))
+          || (table.activeSessionToken && table.activeSessionToken !== activeSession.token);
+        if (tableSessionClosed) {
+          handleClosedTableSessionFromServer({
+            token: activeSession.token,
+            totalUSD: getConfirmedTotalUSD() || lastKnownBillTotalUSD
+          });
+          return table;
+        }
+        const billCurrency = table.billCurrency || detectServerBillCurrency(table.bill);
+        const totalUSD = convertServerAmountToUSD(parseServerBillAmount(table.bill), billCurrency);
+        serverTableBill = {
+          totalUSD,
+          items: Array.isArray(table.commandItems) ? table.commandItems.map(normalizeServerBillItem) : []
+        };
+        rememberBillTotalUSD(totalUSD);
+        updateOrderBar();
+        if (orderSummaryOverlay.classList.contains("open") && summaryMode === "bill") openOrderSummary("bill");
+        return table;
+      } catch {
+        return null;
+      }
+    }
+
+    async function openTableSessionOnApi(session) {
+      if (!session?.token) return;
+      try {
+        const customer = getCustomer();
+        const response = await fetch("/api/table-sessions/open", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            restaurantId: session.restaurantId,
+            tableId: session.tableId,
+            tableNumber: session.tableNumber,
+            token: session.token,
+            qrToken: session.qrToken || session.token,
+            previousToken: session.previousToken || "",
+            customerPhone: customer?.phone || "",
+            customerName: customer?.name || ""
+          })
+        });
+        if (response.status === 409) {
+          if (session.fallbackSession?.token) {
+            currentTableSession = resolveActiveTableSession(session.fallbackSession);
+            setStoredJson(CLIENT_TABLE_SESSION_KEY, currentTableSession);
+            refreshTableTransferFromApi(currentTableSession);
+            refreshServerTableBill(currentTableSession);
+          } else if (currentTableSession?.token === session.token) {
+            currentTableSession = null;
+            localStorage.removeItem(CLIENT_TABLE_SESSION_KEY);
+            clearPersistedOrder(session);
+            updateTableNumberDisplay();
+          }
+          showTableUnavailableModal();
+          return;
+        }
+        if (response.ok) {
+          const payload = await response.json();
+          if (payload?.session?.token) {
+            currentTableSession = resolveActiveTableSession({ ...session, ...payload.session });
+            setStoredJson(CLIENT_TABLE_SESSION_KEY, currentTableSession);
+            updateTableNumberDisplay();
+            syncCustomerWithServer();
+          }
+        }
+      } catch {}
+    }
+
+    async function closeTableSessionOnApi(session, options = {}) {
+      if (!session?.token) return null;
+      try {
+        const response = await fetch("/api/table-sessions/close", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: session.token, paid: options.paid === true }),
+          keepalive: true
+        });
+        return response.ok ? response.json() : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function sendTableHeartbeat(session = currentTableSession) {
+      if (!session?.token) return;
+      const activeSession = resolveActiveTableSession(session);
+      const payload = JSON.stringify({
+        restaurantId: activeSession.restaurantId,
+        tableId: activeSession.tableId,
+        tableNumber: activeSession.tableNumber,
+        activeTableId: activeSession.activeTableId,
+        activeTableNumber: activeSession.activeTableNumber,
+        token: activeSession.token
+      });
+      try {
+        fetch("/api/table-sessions/heartbeat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true
+        })
+          .then(response => {
+            if (response.status === 410) {
+              return response.json()
+                .catch(() => ({}))
+                .then(payload => {
+                  handleClosedTableSessionFromServer({
+                    ...payload,
+                    token: activeSession.token,
+                    totalUSD: payload?.totalUSD || payload?.closedTotalUSD || lastKnownBillTotalUSD
+                  });
+                  return null;
+                });
+            }
+            if (closedTableSessionTokens.has(activeSession.token)) {
+              return null;
+            }
+            return response.ok ? response.json() : null;
+          })
+          .then(serverSession => {
+            if (!serverSession?.token) return;
+            if (closedTableSessionTokens.has(serverSession.token)) return;
+            currentTableSession = resolveActiveTableSession({ ...activeSession, ...serverSession });
+            setStoredJson(CLIENT_TABLE_SESSION_KEY, currentTableSession);
+            updateTableNumberDisplay();
+            return refreshServerTableBill(currentTableSession);
+          })
+          .catch(() => {});
+      } catch {}
+    }
+
+    function handleClosedTableSessionFromServer(payload = {}) {
+      const session = currentTableSession;
+      const sessionToken = payload?.token || session?.token || "";
+      if (sessionToken) closedTableSessionTokens.add(sessionToken);
+      const closedTotalUSD = Math.max(
+        Number(payload?.totalUSD || payload?.closedTotalUSD || 0),
+        getConfirmedTotalUSD(),
+        lastKnownBillTotalUSD
+      );
+      const completedCards = applyPaidBillLoyaltyReward(closedTotalUSD, sessionToken ? `remote:${sessionToken}` : "");
+      if (tableSessionHeartbeatTimer) window.clearInterval(tableSessionHeartbeatTimer);
+      clearPersistedOrder(session);
+      order = [];
+      confirmedOrder = [];
+      serverTableBill = { totalUSD: 0, items: [] };
+      lastKnownBillTotalUSD = 0;
+      currentTableSession = null;
+      try {
+        localStorage.removeItem(CLIENT_TABLE_SESSION_KEY);
+      } catch {}
+      updateOrderBar();
+      updateTableNumberDisplay();
+      if (orderSummaryOverlay.classList.contains("open")) {
+        orderSummaryOverlay.classList.remove("open");
+        orderSummaryOverlay.setAttribute("aria-hidden", "true");
+      }
+      if (completedCards.length) showRewardModal();
+    }
+
+    function startTableHeartbeat() {
+      if (tableSessionHeartbeatTimer) window.clearInterval(tableSessionHeartbeatTimer);
+      if (!currentTableSession?.token) return;
+      sendTableHeartbeat(currentTableSession);
+      tableSessionHeartbeatTimer = window.setInterval(() => {
+        sendTableHeartbeat(currentTableSession);
+      }, 30000);
+      if (!tableSessionVisibilityListenerBound) {
+        tableSessionVisibilityListenerBound = true;
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) sendTableHeartbeat(currentTableSession);
+        });
+      }
+    }
+
+    function playTableSessionWarningSound() {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const audioContext = new AudioContext();
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 720;
+        gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.18, audioContext.currentTime + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.38);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.42);
+        oscillator.onended = () => audioContext.close?.();
+      } catch {}
+    }
+
+    function validateTableQrSession() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("tableQr") !== "1") return null;
+      try {
+        sessionStorage.removeItem("saborarteIntroSeen");
+      } catch {}
+      const clearInvalidSession = () => {
+        try {
+          localStorage.removeItem(CLIENT_TABLE_SESSION_KEY);
+        } catch {}
+      };
+
+      const restaurantId = params.get("restaurantId") || "";
+      const tableId = params.get("tableId") || "";
+      const tableNumber = Number(params.get("tableNumber") || 0);
+      const qrToken = params.get("tableToken") || "";
+      const previousSession = getStoredJson(CLIENT_TABLE_SESSION_KEY, null);
+      const fallbackSession = previousSession?.token ? previousSession : null;
+
+      if (!restaurantId || !tableId || !Number.isInteger(tableNumber) || tableNumber <= 0 || !qrToken) {
+        clearInvalidSession();
+        return null;
+      }
+
+      const token = resolveQrClientSessionToken(previousSession, qrToken, tableId, tableNumber);
+      const previousTokenForServer = previousSession?.token && previousSession.token !== token ? previousSession.token : "";
+      if (previousSession?.token && previousSession.token !== token) clearLocalTableTransfer(previousSession.token);
+      clearLocalTableTransfer(token);
+
+      const tables = getStoredJson(ADMIN_TABLES_STORAGE_KEY, []);
+      if (!Array.isArray(tables)) {
+        const openedAt = new Date().toISOString();
+        const session = resolveActiveTableSession({ restaurantId, tableId, tableNumber, token, qrToken, openedAt, previousToken: previousTokenForServer, fallbackSession: previousTokenForServer ? fallbackSession : null });
+        setStoredJson(CLIENT_TABLE_SESSION_KEY, session);
+        openTableSessionOnApi(session);
+        refreshTableTransferFromApi(session);
+        clearTableQrParamsFromUrl();
+        return session;
+      }
+
+      const tableIndex = tables.findIndex(table => {
+        const qrCode = table?.qrCode || {};
+        return table?.active !== false
+          && String(table.id || "") === tableId
+          && Number(table.number) === tableNumber
+          && String(qrCode.restaurantId || "") === restaurantId
+          && String(qrCode.tableId || "") === tableId
+          && Number(qrCode.tableNumber) === tableNumber
+          && String(qrCode.token || "") === qrToken;
+      });
+
+      if (tableIndex < 0) {
+        const openedAt = new Date().toISOString();
+        const session = resolveActiveTableSession({ restaurantId, tableId, tableNumber, token, qrToken, openedAt, previousToken: previousTokenForServer, fallbackSession: previousTokenForServer ? fallbackSession : null });
+        setStoredJson(CLIENT_TABLE_SESSION_KEY, session);
+        openTableSessionOnApi(session);
+        refreshTableTransferFromApi(session);
+        clearTableQrParamsFromUrl();
+        return session;
+      }
+
+      const table = tables[tableIndex];
+      const openedAt = new Date().toISOString();
+      const baseSession = { restaurantId, tableId, tableNumber, token, qrToken, openedAt, previousToken: previousTokenForServer, fallbackSession: previousTokenForServer ? fallbackSession : null };
+      const session = resolveActiveTableSession(baseSession);
+      setStoredJson(CLIENT_TABLE_SESSION_KEY, session);
+      openTableSessionOnApi(session);
+      refreshTableTransferFromApi(session);
+      clearTableQrParamsFromUrl();
+
+      if (!session?.transferredAt && (table.status === "free" || table.status === "reserved")) {
+        tables[tableIndex] = {
+          ...table,
+          status: "occupied",
+          statusKey: "tableOccupied",
+          hasAlert: false,
+          hasOrderAlert: false,
+          openedAt
+        };
+        setStoredJson(ADMIN_TABLES_STORAGE_KEY, tables);
+      }
+
+      return session;
+    }
+
+    function parseAdminIngredients(text) {
+      const lines = String(text || "").split(/\n+/).map(line => line.trim()).filter(Boolean);
+      const entries = lines.map((line, index) => {
+        const parts = line.split(":");
+        if (parts.length > 1) return [parts.shift().trim(), parts.join(":").trim()];
+        return [`${translateKey("ingredients", "Ingredients")} ${index + 1}`, line];
+      });
+      return Object.fromEntries(entries);
+    }
+
+    function normalizeAdminMenuItem(item, index = 0) {
+      const existingTexts = item.texts && typeof item.texts === "object" ? { ...item.texts } : {};
+      const existingIngredients = item.ingredients && typeof item.ingredients === "object" ? { ...item.ingredients } : {};
+      if (existingTexts.pt) {
+        Object.keys(existingTexts).forEach(lang => {
+          if (lang !== "pt" && JSON.stringify(existingTexts[lang]) === JSON.stringify(existingTexts.pt)) delete existingTexts[lang];
+        });
+      }
+      if (existingIngredients.pt) {
+        Object.keys(existingIngredients).forEach(lang => {
+          if (lang !== "pt" && JSON.stringify(existingIngredients[lang]) === JSON.stringify(existingIngredients.pt)) delete existingIngredients[lang];
+        });
+      }
+      const fallbackText = existingTexts.pt || existingTexts.en || {};
+      const name = String(item.name || item.itemName || fallbackText.name || `Prato ${index + 1}`).trim();
+      const description = String(item.description || fallbackText.description || "").trim();
+      const pairing = String(item.pairing || fallbackText.pairing || "").trim();
+      const intolerance = String(item.intolerance || item.allergy || fallbackText.intolerance || "").trim();
+      const ingredients = Object.keys(existingIngredients).length
+        ? existingIngredients
+        : parseAdminIngredients(item.ingredientsText || item.ingredients || "");
+      const images = Array.isArray(item.images) && item.images.length ? item.images.slice(0, 3) : [fallbackImages.starters];
+      const video = item.video?.src || item.video?.youtubeId || item.video?.youtubeUrl ? item.video : null;
+      const texts = Object.keys(existingTexts).length ? { ...existingTexts } : {};
+      const ingredientsByLang = Object.keys(existingIngredients).length ? { ...existingIngredients } : {};
+      if (!Object.keys(texts).length) texts.pt = { name, description, pairing, intolerance };
+      if (!Object.keys(ingredientsByLang).length) ingredientsByLang.pt = ingredients;
+      return {
+        id: item.id || `admin-dish-${index + 1}`,
+        category: item.category || "starters",
+        images,
+        video,
+        priceUSD: Number(item.priceUSD || item.price || 0),
+        quantity: Number.isFinite(Number(item.quantity)) ? Math.max(0, Math.floor(Number(item.quantity))) : null,
+        available: item.available !== false && Number(item.quantity ?? 1) > 0,
+        texts,
+        ingredients: ingredientsByLang
+      };
+    }
+
+    async function syncMenuFromApi() {
+      try {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 1200);
+        const response = await fetch("/api/menu", { cache: "no-store", signal: controller.signal });
+        window.clearTimeout(timeout);
+        if (!response.ok) return false;
+        const payload = await response.json();
+        adminMenuCategories = Array.isArray(payload.categories) ? payload.categories : [];
+        const apiItems = Array.isArray(payload.items) ? payload.items : [];
+        if (!apiItems.length && !adminMenuCategories.length) return false;
+        const byId = new Map(baseMenuItems.map(item => [item.id, item]));
+        apiItems.forEach((item, index) => {
+          if (item.available === false || Number(item.quantity ?? 1) <= 0) {
+            byId.delete(item.id);
+          } else {
+            const seed = byId.get(item.id) || {};
+            byId.set(item.id, normalizeAdminMenuItem({
+              ...seed,
+              ...item,
+              texts: {
+                ...(seed.texts || {}),
+                ...(item.texts || {})
+              },
+              ingredients: {
+                ...(seed.ingredients || {}),
+                ...(item.ingredients || {})
+              }
+            }, index));
+          }
+        });
+        menuItems.splice(0, menuItems.length, ...Array.from(byId.values()));
+        return true;
+      } catch {
+        return false;
+      }
     }
 
     function renderMenu() {
@@ -951,14 +1844,27 @@ export function initClientApp() {
 
       menu.innerHTML = "";
 
-      categoryOrder.forEach(category => {
+      const hasAdminCategories = adminMenuCategories.length > 0;
+      const hiddenCategories = new Set(adminMenuCategories.filter(item => item.active === false).map(item => item.id));
+      const activeAdminCategoryIds = hasAdminCategories
+        ? adminMenuCategories.filter(item => item.active !== false).map(item => item.id)
+        : categoryOrder;
+      const renderCategories = [...new Set([
+        ...activeAdminCategoryIds,
+        ...Object.keys(grouped).filter(category => !hiddenCategories.has(category))
+      ])];
+
+      renderCategories.forEach(category => {
         const items = grouped[category] || [];
         if (!items.length) return;
+        const adminCategory = adminMenuCategories.find(item => item.id === category);
 
         const title = document.createElement("h2");
         title.className = "section-title";
         title.id = `section-${category}`;
-        title.textContent = translateKey(category, category, lang);
+        title.textContent = categoryOrder.includes(category)
+          ? translateKey(category, adminCategory?.name || category, lang)
+          : (adminCategory?.name || translateKey(category, category, lang));
         menu.appendChild(title);
 
         const wrap = document.createElement("div");
@@ -972,8 +1878,8 @@ export function initClientApp() {
 
         if (items.length > 1) {
           wrap.insertAdjacentHTML("beforeend", `
-            <button class="category-product-nav prev" type="button" onclick="moveCategoryRow('row-${category}', -1)" aria-label="${tText("previous", "Anterior")}"><span>‹</span></button>
-            <button class="category-product-nav next" type="button" onclick="moveCategoryRow('row-${category}', 1)" aria-label="${tText("next", "Próximo")}"><span>›</span></button>
+            <button class="category-product-nav prev" type="button" onclick="moveCategoryRow('row-${category}', -1)" aria-label="${tText("previous", "Anterior")}"><span aria-hidden="true"></span></button>
+            <button class="category-product-nav next" type="button" onclick="moveCategoryRow('row-${category}', 1)" aria-label="${tText("next", "Próximo")}"><span aria-hidden="true"></span></button>
           `);
         }
 
@@ -1024,7 +1930,7 @@ export function initClientApp() {
                     return `
                       <div class="carousel-slide video-slide">
                         <span class="video-pill">${translateKey("videoLabel", "Video", lang)}</span>
-                        <video controls preload="metadata" playsinline poster="${media.poster}"
+                        <video controls preload="none" playsinline poster="${media.poster}"
                                onplay="this.closest('.carousel-slide').classList.add('playing')"
                                onpause="this.closest('.carousel-slide').classList.remove('playing')"
                                onerror="this.style.display='none'; this.parentElement.classList.add('video-missing'); this.parentElement.style.backgroundImage='linear-gradient(rgba(0,0,0,.20), rgba(0,0,0,.62)), url(${media.poster})'; this.parentElement.style.backgroundSize='cover'; this.parentElement.style.backgroundPosition='center';">
@@ -1043,21 +1949,23 @@ export function initClientApp() {
                 }).join("")}
               </div>
               ${carouselMedia.length > 1 ? `
-                <button class="carousel-btn prev" type="button" onclick="moveCarousel('${carouselId}', -1)">‹</button>
-                <button class="carousel-btn next" type="button" onclick="moveCarousel('${carouselId}', 1)">›</button>
+                <button class="carousel-btn prev" type="button" onclick="moveCarousel('${carouselId}', -1)" aria-label="${tText("previous", "Anterior")}"></button>
+                <button class="carousel-btn next" type="button" onclick="moveCarousel('${carouselId}', 1)" aria-label="${tText("next", "Próximo")}"></button>
                 <div class="carousel-dots">
                   ${carouselMedia.map((media, index) => `<span class="carousel-dot ${index === 0 ? "active" : ""} ${media.type === "video" ? "video-dot" : ""}"></span>`).join("")}
                 </div>
               ` : ""}
             </div>
             <div class="card-content">
-              <div class="dish-head">
-                <h3>${text.name}</h3>
-                <div class="dish-actions-inline">
-                  <button class="speak-dish-btn" id="speak-${item.id}" type="button" onclick="toggleDishAudio('${item.id}')" aria-label="${translateKey("listenDish", "Listen to description", lang)}" title="${translateKey("listenDish", "Listen to description", lang)}"><span class="sound-icon">▶</span><span class="sound-label">${translateKey("listenShort", "Listen", lang)}</span></button>
+              <div class="dish-copy">
+                <div class="dish-head">
+                  <h3>${text.name}</h3>
+                  <div class="dish-actions-inline">
+                    <button class="speak-dish-btn" id="speak-${item.id}" type="button" onclick="toggleDishAudio('${item.id}')" aria-label="${translateKey("listenDish", "Listen to description", lang)}" title="${translateKey("listenDish", "Listen to description", lang)}"><span class="sound-icon">▶</span><span class="sound-label">${translateKey("listenShort", "Listen", lang)}</span></button>
+                  </div>
                 </div>
+                <p>${text.description}</p>
               </div>
-              <p>${text.description}</p>
               <div class="price">${formatPrice(item.priceUSD)}</div>
 
               <div class="info-action-row">
@@ -1072,9 +1980,9 @@ export function initClientApp() {
 
                 <div class="order-row">
                   <div class="qty-control">
-                    <button class="qty-btn" type="button" onclick="changeQty('${item.id}', -1)">−</button>
+                    <button class="qty-btn" type="button" data-qty-item="${escapeHtml(item.id)}" data-qty-delta="-1">−</button>
                     <span class="qty-value" id="qty-${item.id}">1</span>
-                    <button class="qty-btn" type="button" onclick="changeQty('${item.id}', 1)">+</button>
+                    <button class="qty-btn" type="button" data-qty-item="${escapeHtml(item.id)}" data-qty-delta="1">+</button>
                   </div>
                   <button class="add-order-btn" type="button" onclick="addToOrder('${item.id}', this)">
                     ${translateKey("addOrder", "Add order", lang)}
@@ -1087,6 +1995,25 @@ export function initClientApp() {
           row.appendChild(card);
         });
       });
+      requestAnimationFrame(equalizeCategoryCardTextBlocks);
+      bindQuantityButtons();
+    }
+
+    function equalizeCategoryCardTextBlocks() {
+      document.querySelectorAll(".category-row").forEach(row => {
+        const blocks = Array.from(row.querySelectorAll(".dish-copy"));
+        if (!blocks.length) return;
+        blocks.forEach(block => { block.style.minHeight = ""; });
+        const maxHeight = Math.ceil(Math.max(...blocks.map(block => block.getBoundingClientRect().height)));
+        if (!Number.isFinite(maxHeight) || maxHeight <= 0) return;
+        blocks.forEach(block => { block.style.minHeight = `${maxHeight}px`; });
+      });
+    }
+
+    let cardTextEqualizeTimer = null;
+    function scheduleCategoryCardTextEqualize() {
+      clearTimeout(cardTextEqualizeTimer);
+      cardTextEqualizeTimer = setTimeout(equalizeCategoryCardTextBlocks, 120);
     }
 
 
@@ -1098,6 +2025,7 @@ export function initClientApp() {
     }
 
     function openYoutubeModal(youtubeId, encodedUrl, encodedTitle) {
+      if (!guardActiveTableSession()) return;
       const title = decodeURIComponent(encodedTitle || "Vídeo");
       youtubeModalTitle.textContent = tText("videoLabel", "Vídeo");
       if (youtubeModalRecipeName) youtubeModalRecipeName.textContent = title;
@@ -1111,6 +2039,7 @@ export function initClientApp() {
     }
 
     function moveCategoryRow(rowId, direction) {
+      if (!guardActiveTableSession()) return;
       const row = document.getElementById(rowId);
       if (!row) return;
       const card = row.querySelector(".card");
@@ -1133,7 +2062,11 @@ export function initClientApp() {
       }, 380);
     }
 
-    function moveCarousel(carouselId, direction) {
+    function moveCarousel(carouselId, direction, options = {}) {
+      if (!hasActiveTableSession()) {
+        if (!options.silent) showScanQrRequiredModal();
+        return;
+      }
       const carousel = document.getElementById(carouselId);
       if (!carousel) return;
 
@@ -1177,7 +2110,7 @@ export function initClientApp() {
             if (!document.body.contains(carousel)) return;
             const activeVideo = carousel.querySelector("video");
             if (!activeVideo || activeVideo.paused || activeVideo.ended) {
-              moveCarousel(carousel.id, 1);
+              moveCarousel(carousel.id, 1, { silent: true });
               carousel.dataset.autoplayTick = String((Number(carousel.dataset.autoplayTick) || 0) + 1);
             }
             scheduleNext();
@@ -1618,6 +2551,7 @@ export function initClientApp() {
     }
 
     async function playMenuFromFirstDish() {
+      if (!guardActiveTableSession()) return;
       if (!hasSpeechSynthesisSupport()) {
         showAudioCompatibilityMessage("audio");
         return;
@@ -1647,6 +2581,7 @@ export function initClientApp() {
     }
 
     async function toggleDishAudio(itemId) {
+      if (!guardActiveTableSession()) return;
       const lang = getSpeechSourceLang();
       const item = menuItems.find(menuItem => menuItem.id === itemId);
       if (!item) return;
@@ -1804,6 +2739,7 @@ export function initClientApp() {
     }
 
     function openDishInfo(itemId, type) {
+      if (!guardActiveTableSession()) return;
       const item = menuItems.find(menuItem => menuItem.id === itemId);
       if (!item) return;
       const lang = getAppLang();
@@ -1821,7 +2757,8 @@ export function initClientApp() {
       showAppModal({
         title: titles[type] || text.name,
         text: contents[type] || '',
-        confirmText: translateKey("ok", "OK", lang)
+        confirmText: translateKey("ok", "OK", lang),
+        modalClass: ""
       });
     }
 
@@ -1832,11 +2769,44 @@ export function initClientApp() {
 
 
     function changeQty(itemId, amount) {
+      if (!guardActiveTableSession()) return;
       const qtyElement = document.getElementById(`qty-${itemId}`);
       if (!qtyElement) return;
       const current = Number(qtyElement.textContent) || 1;
       const next = Math.max(1, current + amount);
       qtyElement.textContent = next;
+    }
+
+    function bindQuantityButtons(root = document) {
+      root.querySelectorAll(".qty-btn[data-qty-item]:not([data-fast-qty-bound])").forEach(button => {
+        button.dataset.fastQtyBound = "1";
+        let lastImmediateTap = 0;
+        const run = event => {
+          if (event?.cancelable) event.preventDefault();
+          lastImmediateTap = Date.now();
+          changeQty(button.dataset.qtyItem, Number(button.dataset.qtyDelta || 0));
+          button.blur();
+        };
+        if (window.PointerEvent) {
+          button.addEventListener("pointerdown", run, { passive: false });
+          button.addEventListener("click", event => {
+            if (Date.now() - lastImmediateTap < 480) {
+              event.preventDefault();
+              return;
+            }
+            run(event);
+          });
+        } else {
+          button.addEventListener("touchstart", run, { passive: false });
+          button.addEventListener("click", event => {
+            if (Date.now() - lastImmediateTap < 480) {
+              event.preventDefault();
+              return;
+            }
+            run(event);
+          });
+        }
+      });
     }
 
     function prefersReducedMotion() {
@@ -1855,8 +2825,24 @@ export function initClientApp() {
       pulseElement(document.querySelector(selector), className, duration);
     }
 
-    function showAppModal({ title, text, html, confirmText, cancelText, onConfirm, hideActions = false }) {
+    function runBottomSphereAction(button, action, shouldAnimate = true) {
+      if (!button || !shouldAnimate) {
+        action?.();
+        return;
+      }
+      runSpherePortal(button, {
+        variant: "gold",
+        duration: 1650,
+        midpoint: 900,
+        minSize: 62,
+        onMidpoint: action
+      });
+    }
+
+    function showAppModal({ title, text, html, confirmText, cancelText, onConfirm, onCancel, hideActions = false, modalClass = "" }) {
       const lang = getAppLang();
+      appModalOverlay.className = "app-modal-overlay";
+      if (modalClass) appModalOverlay.classList.add(modalClass);
       appModalTitle.textContent = title || "";
       if (html) appModalText.innerHTML = html;
       else appModalText.textContent = text || "";
@@ -1875,7 +2861,10 @@ export function initClientApp() {
         cancelButton.type = "button";
         cancelButton.className = "app-modal-cancel";
         cancelButton.textContent = cancelText;
-        cancelButton.onclick = closeAppModal;
+        cancelButton.onclick = () => {
+          closeAppModal();
+          if (typeof onCancel === "function") onCancel();
+        };
         appModalActions.appendChild(cancelButton);
       }
 
@@ -1883,6 +2872,9 @@ export function initClientApp() {
       confirmButton.type = "button";
       confirmButton.className = "app-modal-confirm";
       confirmButton.textContent = confirmText || translateKey("ok", "OK", lang);
+      if (normalizeSearch(confirmButton.textContent) === "ok") {
+        confirmButton.classList.add("esfera-ok-button");
+      }
       confirmButton.onclick = () => {
         closeAppModal();
         if (typeof onConfirm === "function") onConfirm();
@@ -1894,9 +2886,70 @@ export function initClientApp() {
 
     function closeAppModal() {
       appModalOverlay.classList.remove("open");
+      appModalOverlay.className = "app-modal-overlay";
+    }
+
+    function getStockLimit(item) {
+      if (!item || item.quantity === null || item.quantity === undefined || item.quantity === "") return Infinity;
+      const quantity = Math.floor(Number(item.quantity));
+      return Number.isFinite(quantity) ? Math.max(0, quantity) : Infinity;
+    }
+
+    function getPendingOrderQty(itemId) {
+      return order
+        .filter(entry => String(entry.itemId) === String(itemId))
+        .reduce((sum, entry) => sum + Math.max(1, Number(entry.qty || 1)), 0);
+    }
+
+    function showStockWarning(item, availableQty) {
+      const lang = getAppLang();
+      const dishName = item ? getDishText(item, lang)?.name : "";
+      const textKey = availableQty <= 0 ? "stockUnavailableText" : "stockLimitText";
+      const fallback = availableQty <= 0
+        ? "This dish is currently unavailable."
+        : "Only {qty} unit(s) of this dish are available.";
+      showAppModal({
+        title: translateKey("stockLimitTitle", "Available stock", lang),
+        text: translateKey(textKey, fallback, lang)
+          .replace("{qty}", availableQty)
+          .replace("{item}", dishName),
+        confirmText: translateKey("ok", "OK", lang)
+      });
+    }
+
+    function validateSingleItemStock(item, requestedQty, currentQty = getPendingOrderQty(item?.id)) {
+      const limit = getStockLimit(item);
+      if (item?.available === false || limit <= 0) {
+        showStockWarning(item, 0);
+        return false;
+      }
+      if (Number.isFinite(limit) && currentQty + requestedQty > limit) {
+        showStockWarning(item, limit);
+        return false;
+      }
+      return true;
+    }
+
+    function validateOrderStockBeforeSend() {
+      const totalsByItem = new Map();
+      order.forEach(entry => {
+        const key = String(entry.itemId || "");
+        totalsByItem.set(key, (totalsByItem.get(key) || 0) + Math.max(1, Number(entry.qty || 1)));
+      });
+      for (const [itemId, qty] of totalsByItem.entries()) {
+        const item = menuItems.find(menuItem => String(menuItem.id) === itemId);
+        if (!item) continue;
+        const limit = getStockLimit(item);
+        if (item.available === false || limit <= 0 || (Number.isFinite(limit) && qty > limit)) {
+          showStockWarning(item, Math.max(0, Number.isFinite(limit) ? limit : 0));
+          return false;
+        }
+      }
+      return true;
     }
 
     function addToOrder(itemId, sourceButton) {
+      if (!guardActiveTableSession()) return;
       const item = menuItems.find(menuItem => menuItem.id === itemId);
       if (!item) return;
 
@@ -1904,6 +2957,7 @@ export function initClientApp() {
       const qty = Number(document.getElementById(`qty-${itemId}`)?.textContent) || 1;
       const note = document.getElementById(`note-${itemId}`)?.value.trim() || "";
       const text = getDishText(item, lang);
+      if (!validateSingleItemStock(item, qty)) return;
 
       order.push({
         id: Date.now() + Math.random(),
@@ -1912,6 +2966,7 @@ export function initClientApp() {
         note,
         priceUSD: item.priceUSD
       });
+      persistOrder();
 
       document.getElementById(`note-${itemId}`).value = "";
       document.getElementById(`qty-${itemId}`).textContent = "1";
@@ -1928,7 +2983,48 @@ export function initClientApp() {
     }
 
     function getItemsTotalUSD(items) {
-      return items.reduce((sum, item) => sum + (item.priceUSD * item.qty), 0);
+      return items.reduce((sum, item) => sum + (Number(item.priceUSD || 0) * Number(item.qty || 1)), 0);
+    }
+
+    function parseServerBillAmount(value) {
+      const raw = String(value || "0");
+      const numberText = raw.match(/[\d.,]+/)?.[0] || "0";
+      const lastComma = numberText.lastIndexOf(",");
+      const lastDot = numberText.lastIndexOf(".");
+      const normalized = lastComma > lastDot
+        ? numberText.replace(/\./g, "").replace(",", ".")
+        : numberText.replace(/,/g, "");
+      return Number(normalized) || 0;
+    }
+
+    function detectServerBillCurrency(value, fallbackCurrency = getRestaurantLocale().currency) {
+      const raw = String(value || "").trim().toUpperCase();
+      if (raw.startsWith("US$") || raw.startsWith("USD")) return BASE_CURRENCY;
+      if (raw.startsWith("R$") || raw.startsWith("BRL")) return "BRL";
+      if (raw.startsWith("€") || raw.startsWith("EUR")) return "EUR";
+      return fallbackCurrency || BASE_CURRENCY;
+    }
+
+    function convertServerAmountToUSD(amount, sourceCurrency) {
+      return convertAmount(amount, sourceCurrency || getRestaurantLocale().currency, BASE_CURRENCY, exchangeRates);
+    }
+
+    function normalizeServerBillItem(item, index = 0) {
+      const qty = Math.max(1, Number(item?.qty || 1));
+      const priceValue = item?.price || item?.total || item?.totalUSD || 0;
+      const sourceCurrency = item?.priceCurrency || item?.currency || detectServerBillCurrency(priceValue);
+      const totalUSD = convertServerAmountToUSD(parseServerBillAmount(priceValue), sourceCurrency);
+      return {
+        itemId: item?.itemId || item?.name || `server-item-${index}`,
+        itemName: item?.name || item?.itemName || item?.itemId || `Item ${index + 1}`,
+        qty,
+        priceUSD: qty ? totalUSD / qty : totalUSD,
+        note: item?.note || ""
+      };
+    }
+
+    function getBillItems() {
+      return serverTableBill.items.length ? serverTableBill.items : confirmedOrder;
     }
 
     function getOrderTotalUSD() {
@@ -1936,7 +3032,15 @@ export function initClientApp() {
     }
 
     function getConfirmedTotalUSD() {
-      return getItemsTotalUSD(confirmedOrder);
+      const totalUSD = Math.max(getItemsTotalUSD(confirmedOrder), Number(serverTableBill.totalUSD || 0));
+      rememberBillTotalUSD(totalUSD);
+      return totalUSD;
+    }
+
+    function rememberBillTotalUSD(totalUSD) {
+      const numericTotal = Number(totalUSD || 0);
+      if (numericTotal > 0) lastKnownBillTotalUSD = numericTotal;
+      return numericTotal;
     }
 
     function updateBillChip() {
@@ -1944,41 +3048,67 @@ export function initClientApp() {
       billChipTotal.textContent = formatPriceWithCurrencyCode(totalUSD);
     }
 
+    function updateBottomActionLabels() {
+      const lang = getAppLang();
+      const labels = [
+        ["bottomListenBtn", "voiceMenu", "Listen to menu"],
+        ["bottomRewardsBtn", "myRewards", "My rewards"],
+        ["bottomTranslatorBtn", "translator", "Translator"],
+        ["bottomWaiterBtn", "callWaiter", "Call waiter"],
+        ["bottomPayBtn", "payBill", "Pay bill"],
+        ["finishOrderBtn", "finishOrder", "Finish order"]
+      ];
+      labels.forEach(([id, key, fallback]) => {
+        const button = document.getElementById(id);
+        const label = button?.querySelector(`[data-i18n="${key}"]`);
+        if (label) label.textContent = translateKey(key, fallback, lang);
+      });
+    }
+
     function updateOrderBar() {
       const lang = getAppLang();
       const totalQty = order.reduce((sum, item) => sum + item.qty, 0);
       const confirmedQty = confirmedOrder.reduce((sum, item) => sum + item.qty, 0);
+      const billTotalUSD = getConfirmedTotalUSD();
       const liveCount = document.getElementById('orderCount');
       if (liveCount) liveCount.textContent = totalQty;
       const finishLabel = finishOrderBtn?.querySelector('[data-i18n="finishOrder"]');
       if (finishLabel) finishLabel.textContent = translateKey("finishOrder", "Finish order", lang);
+      updateBottomActionLabels();
       finishOrderBtn?.classList.toggle('is-active', totalQty > 0);
-      document.getElementById('bottomPayBtn')?.classList.toggle('is-active', confirmedQty > 0);
+      document.getElementById('bottomPayBtn')?.classList.toggle('is-active', confirmedQty > 0 || billTotalUSD > 0);
       bottomRewardsBtn?.classList.toggle('has-reward', hasPendingReward());
       updateBillChip();
     }
 
     function openOrderSummary(mode = "cart") {
+      if (mode !== "loyalty" && !guardActiveTableSession()) return;
       summaryMode = mode;
       const lang = getAppLang();
-      const list = mode === "bill" ? confirmedOrder : order;
+      const list = mode === "bill" ? getBillItems() : order;
       const titleText = mode === "bill" ? translateKey("myBill", "My bill", lang) : translateKey("myOrder", "My order", lang);
       const emptyText = mode === "bill" ? translateKey("emptyBill", "There are no orders sent to the kitchen yet.", lang) : translateKey("emptyOrder", "Your order is still empty.", lang);
       const totalLabel = mode === "bill" ? translateKey("billTotal", "Bill total", lang) : translateKey("approximateTotal", "Estimated total", lang);
 
+      orderSummaryOverlay.classList.toggle("bill-mode", mode === "bill");
+      orderSummaryOverlay.classList.toggle("cart-mode", mode === "cart");
       summaryTitle.textContent = titleText;
       confirmOrderBtn.textContent = translateKey("sendOrderKitchen", "Send order to kitchen", lang);
+      if (summaryOkBtn) {
+        summaryOkBtn.textContent = mode === "bill"
+          ? translateKey("requestBill", "Solicitar conta", lang)
+          : translateKey("cancel", "Cancel", lang);
+      }
       clearOrderBtn.textContent = `× ${translateKey("clearOrder", "Close order", lang)}`;
 
       if (!list.length) {
         orderSummaryList.innerHTML = `<p>${emptyText}</p>`;
         orderSummaryTotal.textContent = "";
-        clearOrderBtn.hidden = !(mode === "cart" && order.length);
+        setSummaryButtonHidden(clearOrderBtn, !(mode === "cart" && order.length));
       } else {
-        clearOrderBtn.hidden = mode !== "cart";
+        setSummaryButtonHidden(clearOrderBtn, mode !== "cart");
         orderSummaryList.innerHTML = list.map(orderItem => {
-          const menuItem = menuItems.find(item => item.id === orderItem.itemId);
-          const itemName = menuItem ? menuItem.texts[lang].name : orderItem.itemId;
+          const itemName = getOrderItemDisplayName(orderItem, lang);
           const itemTotalUSD = orderItem.priceUSD * orderItem.qty;
 
           return `
@@ -2006,28 +3136,45 @@ export function initClientApp() {
         }
       }
 
-      confirmOrderBtn.style.display = mode === "cart" && order.length ? "block" : "none";
+      setSummaryButtonHidden(confirmOrderBtn, !(mode === "cart" && order.length));
+      if (summaryOkBtn) summaryOkBtn.style.display = "block";
       
       const billActions = document.querySelector(".summary-bill-actions");
-      if (billActions) billActions.style.display = mode === "bill" ? "flex" : "none";
-      if (summaryPayBtn) summaryPayBtn.style.display = mode === "bill" ? "block" : "none";
+      const canSettleBill = mode === "bill" && list.length;
+      if (billActions) billActions.style.display = canSettleBill ? "flex" : "none";
+      if (summaryPayBtn) summaryPayBtn.style.display = canSettleBill ? "block" : "none";
 
       orderSummaryOverlay.classList.add("open");
     }
 
     function closeOrderSummary() {
       orderSummaryOverlay.classList.remove("open");
+      orderSummaryOverlay.classList.remove("bill-mode");
+      orderSummaryOverlay.classList.remove("cart-mode");
+    }
+
+    function setSummaryButtonHidden(button, hidden) {
+      if (!button) return;
+      button.hidden = hidden;
+      if (hidden) {
+        button.style.setProperty("display", "none", "important");
+      } else {
+        button.style.removeProperty("display");
+      }
     }
 
     function clearOrder() {
       if (!order.length) return;
       order = [];
+      clearPersistedOrder();
       updateOrderBar();
-      openOrderSummary("cart");
+      closeOrderSummary();
     }
 
-    function confirmOrder() {
+    async function confirmOrder() {
       const lang = getAppLang();
+      if (!guardActiveTableSession()) return;
+      if (orderSending) return;
       if (!order.length) {
         showAppModal({
           title: translateKey("myOrder", "My order", lang),
@@ -2036,19 +3183,48 @@ export function initClientApp() {
         });
         return;
       }
-      showAppModal({
-        title: translateKey("confirm", "Confirm", lang),
-        text: translateKey("confirmOrder", "Order sent to the kitchen.", lang),
-        confirmText: translateKey("ok", "OK", lang),
-        onConfirm: () => {
-          confirmedOrder.push(...order.map(item => ({ ...item, sentAt: new Date().toISOString() })));
-          order = [];
-          updateOrderBar();
-          pulseSelector(".bill-chip", "premium-bill-confirm", 900);
-          closeOrderSummary();
-        }
-      });
+      if (!validateOrderStockBeforeSend()) return;
       pulseElement(confirmOrderBtn, "premium-confirm-send", 700);
+      const sentItems = order.map(item => ({ ...item, sentAt: new Date().toISOString() }));
+      const totalUSD = getItemsTotalUSD(sentItems);
+      orderSending = true;
+      if (confirmOrderBtn) confirmOrderBtn.disabled = true;
+      try {
+        const response = await sendClientOrder({
+          tableNumber: getCurrentTableNumber(),
+          language: lang,
+          customer: getCustomer(),
+          items: sentItems,
+          totalUSD,
+          currencySnapshot: createOrderCurrencySnapshot(totalUSD)
+        });
+        if (!response || response.ok === false) {
+          const stockError = response?.availableQty !== undefined
+            ? Number(response.availableQty)
+            : 0;
+          const stockItem = response?.itemId
+            ? menuItems.find(item => String(item.id) === String(response.itemId))
+            : null;
+          showStockWarning(stockItem, stockError);
+          return;
+        }
+        await refreshServerTableBill(currentTableSession);
+        await renderWhenLanguageReady();
+        confirmedOrder.push(...sentItems);
+        order = [];
+        clearPersistedOrder();
+        updateOrderBar();
+        pulseSelector(".bill-chip", "premium-bill-confirm", 900);
+        closeOrderSummary();
+        showAppModal({
+          title: translateKey("confirm", "Confirm", lang),
+          text: translateKey("confirmOrder", "Order sent to the kitchen.", lang),
+          confirmText: translateKey("ok", "OK", lang)
+        });
+      } finally {
+        orderSending = false;
+        if (confirmOrderBtn) confirmOrderBtn.disabled = false;
+      }
     }
 
 
@@ -2059,6 +3235,107 @@ export function initClientApp() {
 
     function saveCustomer(customer) {
       setStoredJson("saborarteCustomer", customer);
+    }
+
+    function normalizePhone(value = "") {
+      return String(value || "").replace(/\D/g, "");
+    }
+
+    function getCustomerRegistry() {
+      return getStoredJson("saborarteCustomers", {});
+    }
+
+    function saveCustomerRegistry(registry) {
+      setStoredJson("saborarteCustomers", registry || {});
+    }
+
+    function getRegisteredCustomer(phone) {
+      const normalized = normalizePhone(phone);
+      if (!normalized) return null;
+      return getCustomerRegistry()[normalized] || null;
+    }
+
+    function upsertRegisteredCustomer(customer, previousPhone = "") {
+      if (!customer?.phone) return;
+      const registry = getCustomerRegistry();
+      const normalized = normalizePhone(customer.phone);
+      const previous = normalizePhone(previousPhone);
+      if (previous && previous !== normalized) delete registry[previous];
+      registry[normalized] = { ...customer, phone: customer.phone };
+      saveCustomerRegistry(registry);
+    }
+
+    function syncCustomerWithServer(customer = getCustomer()) {
+      if (!customer?.phone) return;
+      syncClientCustomer({
+        name: customer.name || "",
+        phone: customer.phone,
+        whatsapp: customer.phone,
+        password: customer.password || "",
+        stamps: customer.stamps || 0,
+        loyaltyCards: customer.loyaltyCards || [],
+        createdAt: customer.createdAt,
+        lastLoginAt: customer.lastLoginAt,
+        restaurantId: currentTableSession?.restaurantId || "restaurant-demo",
+        tableSessionToken: currentTableSession?.token || "",
+        tableNumber: currentTableSession?.activeTableNumber || currentTableSession?.tableNumber || "",
+        activeTableNumber: currentTableSession?.activeTableNumber || currentTableSession?.tableNumber || ""
+      }).then(serverCustomer => {
+        if (!serverCustomer || serverCustomer.active !== false) return;
+        const current = getCustomer();
+        if (!current?.phone || current.phone !== customer.phone) return;
+        current.active = false;
+        saveCustomer(current);
+      }).catch(() => {});
+    }
+
+    function getRedeemedRewardTickets() {
+      return getStoredJson("saborarteRedeemedRewardTickets", []);
+    }
+
+    function registerRedeemedRewardTicket(ticket) {
+      const normalized = String(ticket || "").toUpperCase();
+      if (!normalized) return;
+      const tickets = getRedeemedRewardTickets();
+      if (!tickets.includes(normalized)) {
+        tickets.push(normalized);
+        setStoredJson("saborarteRedeemedRewardTickets", tickets);
+      }
+    }
+
+    function syncRedeemedRewardTickets(customer) {
+      if (!customer?.loyaltyCards?.length) return;
+      const tickets = getRedeemedRewardTickets();
+      if (!tickets.length) return;
+      customer.loyaltyCards.forEach(card => {
+        if (card.status === "completed" && tickets.includes(String(card.rewardCode || "").toUpperCase())) {
+          card.status = "redeemed";
+          card.redeemedAt = card.redeemedAt || new Date().toISOString();
+        }
+      });
+    }
+
+    async function syncServerRedeemedRewardTickets(options = {}) {
+      const customer = getCustomer();
+      if (!customer?.loyaltyCards?.length) return false;
+      const payload = await fetchRedeemedRewardTickets();
+      const tickets = Array.isArray(payload?.tickets) ? payload.tickets : [];
+      if (!tickets.length) return false;
+      const before = JSON.stringify(customer.loyaltyCards.map(card => [card.rewardCode, card.status, card.redeemedAt]));
+      tickets.forEach(registerRedeemedRewardTicket);
+      syncRedeemedRewardTickets(customer);
+      normalizeLoyaltyCards(customer, false);
+      saveCustomer(customer);
+      const after = JSON.stringify(customer.loyaltyCards.map(card => [card.rewardCode, card.status, card.redeemedAt]));
+      const changed = before !== after;
+      if (changed) {
+        updateLoginChip();
+        updateOrderBar();
+        if (options.rerenderLoyalty && loginOverlay?.classList.contains("open") && loginOverlay?.dataset.step === "loyalty") {
+          renderLogin("loyalty");
+        }
+      }
+      return changed;
     }
 
     function generateRewardSequence() {
@@ -2109,6 +3386,7 @@ export function initClientApp() {
           redeemedAt: ""
         }];
       }
+      syncRedeemedRewardTickets(customer);
       if (!customer.loyaltyCards.some(card => card.status === "active")) {
         const nextSequence = Math.max(0, ...customer.loyaltyCards.map(card => Number(card.sequence) || 0)) + 1;
         customer.loyaltyCards.push(createLoyaltyCard(nextSequence, 0, "active"));
@@ -2190,6 +3468,7 @@ export function initClientApp() {
       customer.stamps = getActiveLoyaltyCard(customer)?.stamps || 0;
       customer.rewardCreatedAt = card.completedAt;
       saveCustomer(customer);
+      syncCustomerWithServer(customer);
       return card.rewardCode;
     }
 
@@ -2208,12 +3487,13 @@ export function initClientApp() {
       customer.rewardCreatedAt = nextCompleted?.completedAt || "";
       customer.stamps = getActiveLoyaltyCard(customer)?.stamps || 0;
       saveCustomer(customer);
+      syncCustomerWithServer(customer);
     }
 
     function applyLoyaltyStamps(earnedStamps) {
       const customer = getCustomer();
       let remaining = Math.max(0, Math.floor(Number(earnedStamps) || 0));
-      if (!customer || remaining <= 0) return { completedCards: [], activeStamps: getVisibleLoyaltyStamps() };
+      if (!customer || customer.active === false || remaining <= 0) return { completedCards: [], activeStamps: getVisibleLoyaltyStamps() };
       getLoyaltyCards(customer);
       const completedCards = [];
       while (remaining > 0) {
@@ -2243,7 +3523,23 @@ export function initClientApp() {
       customer.rewardCreatedAt = pending?.completedAt || "";
       customer.stamps = getActiveLoyaltyCard(customer)?.stamps || 0;
       saveCustomer(customer);
+      syncCustomerWithServer(customer);
       return { completedCards, activeStamps: customer.stamps };
+    }
+
+    function applyPaidBillLoyaltyReward(totalUSD, closureKey = "") {
+      const customer = getCustomer();
+      const normalizedKey = String(closureKey || "").trim();
+      const rewardedClosures = getStoredJson(CLIENT_REWARDED_CLOSURES_KEY, []);
+      if (normalizedKey && rewardedClosures.includes(normalizedKey)) return [];
+      const earnedStamps = customer ? Math.floor(Number(totalUSD || 0) / LOYALTY_VALUE_PER_STAMP_USD) : 0;
+      const completedCards = earnedStamps > 0 ? applyLoyaltyStamps(earnedStamps).completedCards : [];
+      if (normalizedKey) {
+        rewardedClosures.push(normalizedKey);
+        setStoredJson(CLIENT_REWARDED_CLOSURES_KEY, rewardedClosures.slice(-80));
+      }
+      if (completedCards.length) updateLoginChip();
+      return completedCards;
     }
 
 
@@ -2254,10 +3550,12 @@ export function initClientApp() {
       if (customer) {
         loginBtn.classList.add("connected");
         const label = customer.phone ? customer.phone.replace(/\D/g, "").slice(-4) : t.myAccount;
-        loginBtn.innerHTML = `<span>👤</span><b>${t.userAccess} ${label ? "• " + label : ""}</b>`;
+        loginBtn.innerHTML = `<span>👤</span>`;
+        loginBtn.setAttribute("aria-label", `${t.userAccess}${label ? " " + label : ""}`);
       } else {
         loginBtn.classList.remove("connected");
-        loginBtn.innerHTML = `<span>👤</span><b>${t.login}</b>`;
+        loginBtn.innerHTML = `<span>👤</span>`;
+        loginBtn.setAttribute("aria-label", t.login);
       }
       bottomRewardsBtn?.classList.toggle('has-reward', hasPendingReward());
     }
@@ -2269,12 +3567,32 @@ export function initClientApp() {
     }
 
     function openLogin(step = "welcome") {
+      suppressNoTableWarning(900);
       loginOverlay.classList.add("open");
       renderLogin(step);
     }
 
     function closeLogin() {
+      suppressNoTableWarning(900);
       loginOverlay.classList.remove("open");
+    }
+
+    function closeOrBackLogin() {
+      const step = loginOverlay?.dataset?.step || "";
+      if (["clientPhone", "clientRecoverPhone", "clientRecoverCode"].includes(step)) {
+        renderLogin("clientLogin");
+        return;
+      }
+      if (step === "clientUpdate") {
+        renderLogin("welcome");
+        return;
+      }
+      closeLogin();
+    }
+
+    function openAdminBackoffice() {
+      suppressNoTableWarning(1500);
+      window.location.assign(new URL("/admin.html", window.location.origin).href);
     }
 
     function renderLogin(step = "welcome") {
@@ -2283,6 +3601,7 @@ export function initClientApp() {
       const customer = getCustomer();
       const isFirstVisitStep = step === "firstVisit";
       loginOverlay.dataset.step = isFirstVisitStep ? "welcome" : step;
+      loginOverlay.classList.toggle("is-customer-account", Boolean(customer && (step === "welcome" || isFirstVisitStep)));
       loginTitle.textContent = t.loginTitle;
       loginSubtitle.textContent = t.loginSubtitle;
 
@@ -2295,9 +3614,10 @@ export function initClientApp() {
               <button class="login-option account-option active" type="button" onclick="renderLogin('loyalty')">
                 <span class="login-option-icon outline-star-icon">☆</span><div>${t.accessLoyalty}</div>
               </button>
-              <button class="login-option account-option" type="button" onclick="renderLogin('admin')">
-                <span class="login-option-icon">⚙</span><div>${t.adminAccess}</div>
+              <button class="login-option account-option" type="button" onclick="openAdminBackoffice()">
+                <span class="login-option-icon account-admin-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.7 4.1 10.2 2h3.6l.5 2.1 1.25.52 1.85-1.12 2.55 2.55-1.12 1.85.52 1.25 2.1.5v3.6l-2.1.5-.52 1.25 1.12 1.85-2.55 2.55-1.85-1.12-1.25.52-.5 2.1h-3.6l-.5-2.1-1.25-.52-1.85 1.12-2.55-2.55 1.12-1.85-.52-1.25-2.1-.5v-3.6l2.1-.5.52-1.25-1.12-1.85L6.6 3.5l1.85 1.12 1.25-.52Z" /><circle cx="12" cy="12" r="3.25" /></svg></span><div>${t.adminAccess}</div>
               </button>
+              <button class="account-text-link-btn" type="button" onclick="renderLogin('clientUpdate')">${tText("updateRegistration", "Atualizar cadastro")}</button>
               <button class="account-logout-btn" type="button" onclick="logoutCustomer()">${t.logout}</button>
             </div>
           `;
@@ -2315,15 +3635,33 @@ export function initClientApp() {
           </div>
           <div class="login-continue-label">${t.selectAccessType}</div>
           <div class="login-options">
-            <button class="login-option" type="button" onclick="renderLogin('clientPhone')">
-              <span class="login-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" /></svg></span><div>${isFirstVisitStep ? t.firstVisitRegisterTitle : tText("customerTitle", "Sou cliente")}</div><small>${tText("customerDesc", "Entre com sua conta e acumule benefícios.")}</small><b>${isFirstVisitStep ? t.registerButton : t.accessButton}</b>
+            <button class="login-option" type="button" onclick="renderLogin('clientLogin')">
+              <span class="login-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" /></svg></span><div>${tText("clientSignupTitle", "Cadastre-se")}</div><small>${tText("clientSignupDesc", "Cadastre-se e tenha direito a benefícios.")}</small><b>${tText("signupButton", "Cadastrar")}</b>
             </button>
-            <button class="login-option" type="button" onclick="closeLogin()">
-              <span class="login-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14" /><path d="M12 6l6 6-6 6" /></svg></span><div>${tText("guestTitle", "Continuar como convidado")}</div><small>${tText("guestDesc", "Aproveite o cardápio sem os benefícios.")}</small><b>${tText("guestButton", "Continuar")}</b>
-            </button>
-            <button class="login-option" type="button" onclick="renderLogin('admin')">
+            <button class="login-option" type="button" onclick="openAdminBackoffice()">
               <span class="login-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><path d="M12 14.5v2" /></svg></span><div>${t.adminAccess}</div><small>${tText("adminAccessDesc", "Acesso exclusivo para gestão do sistema.")}</small><b>${t.accessButton}</b>
             </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (step === "clientLogin") {
+        loginTitle.textContent = tText("clientLoginTitle", "Entrar como cliente");
+        loginSubtitle.textContent = "";
+        loginContent.innerHTML = `
+          <div class="login-field">
+            <label>${t.phoneLogin}</label>
+            <input id="clientLoginPhoneInput" type="tel" placeholder="+55 12 99999-9999" autocomplete="username tel">
+          </div>
+          <div class="login-field">
+            <label>${t.password}</label>
+            <input id="clientLoginPasswordInput" type="password" placeholder="••••••" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
+          </div>
+          <div class="client-login-actions">
+            <button class="login-primary" type="button" onclick="finishClientAccountLogin()">${tText("clientEnterButton", "Entrar")}</button>
+            <button class="forgot-password-btn" type="button" onclick="renderLogin('clientPhone')">${tText("clientSignupTitle", "Cadastre-se")}</button>
+            <button class="forgot-password-btn" type="button" onclick="renderLogin('clientRecoverPhone')">${t.forgotPassword}</button>
           </div>
         `;
         return;
@@ -2332,43 +3670,82 @@ export function initClientApp() {
       if (step === "clientPhone") {
         loginTitle.textContent = t.clientRegister;
         loginSubtitle.textContent = t.loyaltySubtitle;
+        const customer = getCustomer();
         loginContent.innerHTML = `
           <div class="login-field">
-            <label>${t.whatsapp}</label>
-            <input id="clientPhoneInput" type="tel" placeholder="+55 12 99999-9999" autocomplete="tel">
+            <label>${t.fullName}</label>
+            <input id="clientNameInput" type="text" value="${escapeHtml(customer?.name || "")}" autocomplete="name">
+          </div>
+          <div class="login-field">
+            <label>${t.phoneLogin}</label>
+            <input id="clientPhoneInput" type="tel" value="${escapeHtml(customer?.phone || "")}" placeholder="+55 12 99999-9999" autocomplete="username tel">
+          </div>
+          <div class="login-field">
+            <label>${t.password}</label>
+            <input id="clientPasswordInput" type="password" placeholder="••••••" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
+          </div>
+          <div class="login-field">
+            <label>${t.confirmPassword}</label>
+            <input id="clientPasswordConfirmInput" type="password" placeholder="••••••" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
+          </div>
+          <p id="clientSignupError" class="login-inline-error" role="alert" aria-live="polite" hidden></p>
+          <div class="login-form-actions">
+            <button class="login-secondary" type="button" onclick="renderLogin('clientLogin')">${t.cancel}</button>
+            <button class="login-primary" type="button" onclick="finishClientLogin()">${tText("clientSignupTitle", "Cadastre-se")}</button>
+          </div>
+          <i class="login-gold-divider" aria-hidden="true"></i>
+        `;
+        return;
+      }
+
+      if (step === "clientUpdate") {
+        const customer = getCustomer() || {};
+        loginTitle.textContent = tText("updateRegistration", "Atualizar cadastro");
+        loginSubtitle.textContent = customer.name || customer.phone || "";
+        loginContent.innerHTML = `
+          <div class="login-field">
+            <label>${t.fullName}</label>
+            <input id="clientUpdateNameInput" type="text" value="${escapeHtml(customer.name || "")}" autocomplete="name" disabled>
+          </div>
+          <div class="login-field">
+            <label>${t.phoneLogin}</label>
+            <input id="clientUpdatePhoneInput" type="tel" value="${escapeHtml(customer.phone || "")}" placeholder="+55 12 99999-9999" autocomplete="username tel">
+          </div>
+          <div class="login-field">
+            <label>${t.newPassword}</label>
+            <input id="clientUpdatePasswordInput" type="password" placeholder="••••••" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
+          </div>
+          <div class="login-field">
+            <label>${t.confirmPassword}</label>
+            <input id="clientUpdatePasswordConfirmInput" type="password" placeholder="••••••" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text">
           </div>
           <div class="login-form-actions">
             <button class="login-secondary" type="button" onclick="renderLogin('welcome')">${t.cancel}</button>
-            <button class="login-primary" type="button" onclick="goClientPassword()">${t.ok}</button>
+            <button class="login-primary" type="button" onclick="finishClientProfileUpdate()">${tText("updateRegistration", "Atualizar cadastro")}</button>
           </div>
         `;
         return;
       }
 
       if (step === "clientPassword") {
-        loginTitle.textContent = t.createPassword;
-        loginSubtitle.textContent = t.accessLoyalty;
-        const phone = sessionStorage.getItem("pendingClientPhone") || "";
-        loginContent.innerHTML = `
-          <div class="login-field">
-            <label>${t.whatsapp}</label>
-            <input value="${phone}" disabled>
-          </div>
-          <div class="login-field">
-            <label>${t.password}</label>
-            <input id="clientPasswordInput" type="password" placeholder="••••••" autocomplete="new-password">
-          </div>
-          <div class="login-form-actions">
-            <button class="login-secondary" type="button" onclick="renderLogin('clientPhone')">${t.cancel}</button>
-            <button class="login-primary" type="button" onclick="finishClientLogin()">${t.accessButton || t.ok}</button>
-          </div>
-        `;
+        renderLogin("clientPhone");
         return;
       }
 
       if (step === "loyalty") {
         loginTitle.textContent = t.loggedAsClient;
         loginSubtitle.textContent = t.rewardText;
+        if (getCustomer()?.active === false) {
+          loginContent.innerHTML = `
+            <div class="loyalty-card login-welcome-card">
+              <strong>${translateKey("blocked", "Blocked", getAppLang())}</strong>
+              <small>${translateKey("benefitsBlocked", "Your benefits are blocked for this restaurant.", getAppLang())}</small>
+            </div>
+            <button class="login-primary" type="button" onclick="closeLogin()">${t.ok}</button>
+          `;
+          return;
+        }
+        syncServerRedeemedRewardTickets({ rerenderLoyalty: true });
         loginContent.innerHTML = `
           ${renderLoyaltyStatus(t)}
           <button class="login-primary" type="button" onclick="closeLogin()">${t.ok}</button>
@@ -2415,6 +3792,44 @@ export function initClientApp() {
         return;
       }
 
+      if (step === "clientRecoverPhone") {
+        loginTitle.textContent = t.recoverTitle;
+        loginSubtitle.textContent = tText("clientRecoverSubtitle", "Digite o telefone do cadastro para recuperar sua senha.");
+        loginContent.innerHTML = `
+          <div class="login-field">
+            <label>${t.phoneLogin}</label>
+            <input id="clientRecoverPhoneInput" type="tel" placeholder="+55 12 99999-9999" autocomplete="username tel">
+          </div>
+          <div class="login-form-actions">
+            <button class="login-secondary" type="button" onclick="renderLogin('clientLogin')">${t.cancel}</button>
+            <button class="login-primary" type="button" onclick="sendClientRecoveryCode()">${t.sendCode}</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (step === "clientRecoverCode") {
+        loginTitle.textContent = t.codeSent;
+        loginSubtitle.textContent = t.codeSentText;
+        const phone = sessionStorage.getItem("recoverClientPhone") || "";
+        loginContent.innerHTML = `
+          <div class="recovery-code-box">${phone}</div>
+          <div class="login-field">
+            <label>${t.recoveryCode}</label>
+            <input id="clientRecoverCodeInput" inputmode="numeric" placeholder="123456">
+          </div>
+          <div class="login-field">
+            <label>${t.newPassword}</label>
+            <input id="clientRecoverNewPasswordInput" type="password" placeholder="••••••" autocomplete="new-password">
+          </div>
+          <div class="login-form-actions">
+            <button class="login-secondary" type="button" onclick="renderLogin('clientLogin')">${t.cancel}</button>
+            <button class="login-primary" type="button" onclick="finishClientPasswordRecovery()">${t.confirmRecovery}</button>
+          </div>
+        `;
+        return;
+      }
+
       if (step === "recoverCode") {
         loginTitle.textContent = t.codeSent;
         loginSubtitle.textContent = t.codeSentText;
@@ -2448,14 +3863,35 @@ export function initClientApp() {
             <div>💰 ${tText("revenueFeature", "Daily revenue and reports")}</div>
             <div>⭐ ${tText("loyaltyFeature", "Loyalty program and rewards")}</div>
           </div>
-          <div class="login-field">
-            <label>${t.redeemCodeLabel}</label>
-            <input id="adminRedeemCodeInput" placeholder="ABCD-1234" autocomplete="off">
+          <div class="login-mini-list">
+            <div>${t.rewardQrInstruction}</div>
+            <div>${tText("adminQrRedemptionNote", "Reward redemption happens only by scanning the customer's QR Code.")}</div>
           </div>
-          <button class="login-primary" type="button" onclick="confirmRewardRedemption()">${t.confirmRedemption}</button>
           <button class="login-secondary full-row" type="button" onclick="closeLogin()">${t.ok}</button>
         `;
       }
+    }
+
+    function showLoginLocalAlert(message) {
+      const panel = loginOverlay?.querySelector(".login-panel");
+      if (!panel) return;
+      panel.querySelector(".login-local-alert")?.remove();
+      const alert = document.createElement("div");
+      alert.className = "login-local-alert";
+      alert.setAttribute("role", "alertdialog");
+      alert.setAttribute("aria-live", "assertive");
+      alert.innerHTML = `
+        <div class="login-local-alert-box">
+          <strong>${escapeHtml(message)}</strong>
+        </div>
+      `;
+      const close = () => alert.remove();
+      alert.addEventListener("click", event => {
+        if (event.target === alert) close();
+      });
+      panel.appendChild(alert);
+      requestAnimationFrame(() => alert.classList.add("show"));
+      window.setTimeout(close, 2600);
     }
 
     function renderStamps(activeCount) {
@@ -2495,8 +3931,8 @@ export function initClientApp() {
       return html;
     }
 
-    function getRewardQrUrl(card) {
-      return buildRewardQrUrl(window.location.href, card);
+    function getRewardQrPayload(card) {
+      return buildRewardQrPayload(card);
     }
 
     async function hydrateRewardQrCodes() {
@@ -2513,25 +3949,30 @@ export function initClientApp() {
         box.textContent = "";
         box.appendChild(canvas);
         try {
-          await renderRewardQrCanvas(canvas, getRewardQrUrl(card), {
+          await renderRewardQrCanvas(canvas, getRewardQrPayload(card), {
             width: 136,
             margin: 1,
             color: { dark: "#1a1207", light: "#f5d991" }
           });
         } catch {
-          box.textContent = card.rewardCode;
+          box.textContent = "QR";
         }
       });
     }
 
-    function redeemRewardByCode(code) {
+    function redeemRewardByQr(ticket) {
       const customer = getCustomer();
-      if (!customer || !code) return false;
+      const normalizedTicket = String(ticket || "").toUpperCase();
+      if (!normalizedTicket) return false;
+      registerRedeemedRewardTicket(normalizedTicket);
+      redeemRewardTicket(normalizedTicket);
+      if (!customer) return true;
       getLoyaltyCards(customer);
-      const card = customer.loyaltyCards.find(item => item.status === "completed" && String(item.rewardCode).toUpperCase() === String(code).toUpperCase());
-      if (!card) return false;
-      card.status = "redeemed";
-      card.redeemedAt = new Date().toISOString();
+      const card = customer.loyaltyCards.find(item => item.status === "completed" && String(item.rewardCode).toUpperCase() === normalizedTicket);
+      if (card) {
+        card.status = "redeemed";
+        card.redeemedAt = new Date().toISOString();
+      }
       const pending = getCompletedLoyaltyCards(customer)[0];
       customer.rewardPending = Boolean(pending);
       customer.rewardCode = pending?.rewardCode || "";
@@ -2547,31 +3988,11 @@ export function initClientApp() {
       const params = new URLSearchParams(window.location.search);
       const code = params.get("rewardCode");
       if (!code) return;
-      const lang = getAppLang();
-      const t = getTranslator(lang);
-      const cardNumber = params.get("rewardCard") || "";
-      showAppModal({
-        title: t.rewardScannedTitle || t.rewardPendingTitle,
-        html: `
-          <span class="scanned-reward-visual" aria-hidden="true">🎁</span>
-          <strong class="scanned-reward-card">${t.rewardCardNumber} ${cardNumber}</strong>
-          <span>${t.rewardScannedText || t.rewardWinText}</span>
-        `,
-        confirmText: t.confirmRedemption,
-        onConfirm: () => {
-          const ok = redeemRewardByCode(code);
-          showAppModal({
-            title: t.rewardPendingTitle,
-            text: ok ? t.redemptionOk : t.redemptionInvalid,
-            confirmText: t.ok,
-            hideActions: true
-          });
-          const cleanUrl = new URL(window.location.href);
-          cleanUrl.searchParams.delete("rewardCode");
-          cleanUrl.searchParams.delete("rewardCard");
-          window.history.replaceState({}, "", cleanUrl.toString());
-        }
-      });
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("rewardCode");
+      cleanUrl.searchParams.delete("rewardCard");
+      cleanUrl.searchParams.delete("rewardRedeem");
+      window.history.replaceState({}, "", cleanUrl.toString());
     }
 
     function goClientPassword() {
@@ -2580,14 +4001,54 @@ export function initClientApp() {
       if (!phone) return input?.focus();
       sessionStorage.setItem("pendingClientPhone", phone);
       renderLogin("clientPassword");
+      document.getElementById("clientPasswordInput")?.focus();
+    }
+
+    function finishClientAccountLogin() {
+      const lang = getAppLang();
+      const phoneInput = document.getElementById("clientLoginPhoneInput");
+      const passwordInput = document.getElementById("clientLoginPasswordInput");
+      const phone = phoneInput?.value.trim() || "";
+      const password = passwordInput?.value.trim() || "";
+      if (!phone) return phoneInput?.focus();
+      if (!password) return passwordInput?.focus();
+      const registered = getRegisteredCustomer(phone);
+      if (!registered || String(registered.password || "") !== password) {
+        showAppModal({
+          title: translateKey("clientLoginTitle", "Entrar como cliente", lang),
+          text: translateKey("clientLoginInvalid", "Telefone ou senha inválidos.", lang),
+          confirmText: translateKey("ok", "OK", lang)
+        });
+        return;
+      }
+      const nextCustomer = { ...registered, lastLoginAt: new Date().toISOString() };
+      normalizeLoyaltyCards(nextCustomer, false);
+      saveCustomer(nextCustomer);
+      upsertRegisteredCustomer(nextCustomer);
+      syncCustomerWithServer(nextCustomer);
+      updateLoginChip();
+      renderLogin("loyalty");
     }
 
     function finishClientLogin() {
+      const lang = getAppLang();
+      const nameInput = document.getElementById("clientNameInput");
+      const phoneInput = document.getElementById("clientPhoneInput");
       const password = document.getElementById("clientPasswordInput")?.value.trim();
+      const passwordConfirm = document.getElementById("clientPasswordConfirmInput")?.value.trim();
+      const name = nameInput?.value.trim();
+      const phone = phoneInput?.value.trim() || sessionStorage.getItem("pendingClientPhone") || "";
+      if (!name) return nameInput?.focus();
+      if (!phone) return phoneInput?.focus();
       if (!password) return document.getElementById("clientPasswordInput")?.focus();
-      const phone = sessionStorage.getItem("pendingClientPhone") || "";
+      if (passwordConfirm !== undefined && password !== passwordConfirm) {
+        showLoginLocalAlert(translateKey("passwordMismatch", "As senhas não conferem.", lang));
+        document.activeElement?.blur?.();
+        return;
+      }
       const existing = getCustomer();
       const nextCustomer = {
+        name,
         phone,
         password,
         stamps: existing?.stamps || 0,
@@ -2600,8 +4061,45 @@ export function initClientApp() {
       };
       normalizeLoyaltyCards(nextCustomer, false);
       saveCustomer(nextCustomer);
+      upsertRegisteredCustomer(nextCustomer, existing?.phone);
+      syncCustomerWithServer(nextCustomer);
       updateLoginChip();
       renderLogin("loyalty");
+    }
+
+    function finishClientProfileUpdate() {
+      const lang = getAppLang();
+      const customer = getCustomer();
+      if (!customer) return renderLogin("clientLogin");
+      const phoneInput = document.getElementById("clientUpdatePhoneInput");
+      const password = document.getElementById("clientUpdatePasswordInput")?.value.trim();
+      const passwordConfirm = document.getElementById("clientUpdatePasswordConfirmInput")?.value.trim();
+      const phone = phoneInput?.value.trim() || "";
+      if (!phone) return phoneInput?.focus();
+      if (password || passwordConfirm) {
+        if (!password || password !== passwordConfirm) {
+          showLoginLocalAlert(translateKey("passwordMismatch", "As senhas não conferem.", lang));
+          document.activeElement?.blur?.();
+          return;
+        }
+      }
+      const previousPhone = customer.phone;
+      const nextCustomer = {
+        ...customer,
+        phone,
+        password: password || customer.password || "",
+        updatedAt: new Date().toISOString()
+      };
+      saveCustomer(nextCustomer);
+      upsertRegisteredCustomer(nextCustomer, previousPhone);
+      syncCustomerWithServer(nextCustomer);
+      updateLoginChip();
+      showAppModal({
+        title: translateKey("updateRegistration", "Atualizar cadastro", lang),
+        text: translateKey("clientProfileUpdated", "Cadastro atualizado.", lang),
+        confirmText: translateKey("ok", "OK", lang),
+        onConfirm: () => renderLogin("welcome")
+      });
     }
 
     function finishAdminLogin() {
@@ -2614,7 +4112,7 @@ export function initClientApp() {
         showAppModal({ title: translateKey("adminAccess", translateKey("adminLogin", "Administrator", lang), lang), text: translateKey("invalidAdmin", "Invalid administrator password.", lang), confirmText: translateKey("ok", "OK", lang) });
         return;
       }
-      renderLogin("backoffice");
+      openAdminBackoffice();
     }
 
     function sendRecoveryCode() {
@@ -2624,6 +4122,47 @@ export function initClientApp() {
       sessionStorage.setItem("recoverAdminPhone", phone);
       sessionStorage.setItem("recoverAdminCode", "123456");
       renderLogin("recoverCode");
+    }
+
+    function sendClientRecoveryCode() {
+      const input = document.getElementById("clientRecoverPhoneInput");
+      const phone = input?.value.trim();
+      if (!phone) return input?.focus();
+      sessionStorage.setItem("recoverClientPhone", phone);
+      sessionStorage.setItem("recoverClientCode", "123456");
+      renderLogin("clientRecoverCode");
+    }
+
+    function finishClientPasswordRecovery() {
+      const lang = getAppLang();
+      const code = document.getElementById("clientRecoverCodeInput")?.value.trim();
+      const newPassword = document.getElementById("clientRecoverNewPasswordInput")?.value.trim();
+      const phone = sessionStorage.getItem("recoverClientPhone") || "";
+      if (code !== (sessionStorage.getItem("recoverClientCode") || "123456")) return document.getElementById("clientRecoverCodeInput")?.focus();
+      if (!newPassword) return document.getElementById("clientRecoverNewPasswordInput")?.focus();
+      const registered = getRegisteredCustomer(phone);
+      if (!registered) {
+        showAppModal({
+          title: translateKey("recoverTitle", "Recuperar senha", lang),
+          text: translateKey("clientLoginInvalid", "Telefone ou senha inválidos.", lang),
+          confirmText: translateKey("ok", "OK", lang)
+        });
+        return;
+      }
+      const nextCustomer = { ...registered, password: newPassword, updatedAt: new Date().toISOString() };
+      upsertRegisteredCustomer(nextCustomer);
+      const current = getCustomer();
+      if (normalizePhone(current?.phone) === normalizePhone(phone)) {
+        saveCustomer(nextCustomer);
+        syncCustomerWithServer(nextCustomer);
+        updateLoginChip();
+      }
+      showAppModal({
+        title: translateKey("passwordRecovered", "Password recovered", lang),
+        text: translateKey("passwordRecoveredText", "Password updated successfully. Please log in again.", lang),
+        confirmText: translateKey("ok", "OK", lang),
+        onConfirm: () => renderLogin("clientLogin")
+      });
     }
 
     function finishPasswordRecovery() {
@@ -2677,54 +4216,117 @@ export function initClientApp() {
       rewardTitle.textContent = t.rewardTitleWin;
       rewardText.textContent = t.rewardWinText;
       rewardCodeBox.textContent = "";
-      rewardCloseBtn.textContent = t.rewardClose;
+      if (rewardCloseBtn) rewardCloseBtn.textContent = t.rewardClose;
       rewardRedeemBtn.textContent = t.myRewards || t.rewardRedeem;
       launchConfetti();
+      suppressNoTableWarning(900);
       rewardOverlay.classList.add("open");
       updateLoginChip();
     }
 
     function closeRewardModal() {
+      suppressNoTableWarning(900);
       rewardOverlay.classList.remove("open");
       rewardOverlay.querySelectorAll(".confetti-piece").forEach(piece => piece.remove());
       updateLoginChip();
       if (loginOverlay.classList.contains("open")) renderLogin("loyalty");
     }
 
-    function confirmRewardRedemption() {
+    async function handlePayBill() {
       const lang = getAppLang();
-      const t = getTranslator(lang);
-      const code = document.getElementById("adminRedeemCodeInput")?.value.trim().toUpperCase();
-      if (redeemRewardByCode(code)) {
-        updateLoginChip();
-        showAppModal({ title: t.rewardPendingTitle, text: t.redemptionOk, confirmText: t.ok, onConfirm: () => renderLogin("backoffice") });
-      } else {
-        showAppModal({ title: t.rewardPendingTitle, text: t.redemptionInvalid, confirmText: t.ok });
+      if (!guardActiveTableSession()) return;
+      const table = await refreshServerTableBill(currentTableSession);
+      if (table?.hasOrderAlert || table?.pendingOrderAlert) {
+        showAppModal({
+          title: translateKey("myBill", "My bill", lang),
+          text: translateKey("orderPreparingBillBlocked", "Your order is still being prepared. Please call the waiter to close the bill.", lang),
+          confirmText: translateKey("callWaiter", "Call waiter", lang),
+          onConfirm: notifyWaiterAndShowModal
+        });
+        return;
       }
-    }
-
-    function handlePayBill() {
+      const totalUSD = getConfirmedTotalUSD();
+      if (!getBillItems().length || totalUSD <= 0) {
+        showAppModal({
+          title: translateKey("myBill", "My bill", lang),
+          text: translateKey("emptyBill", "There are no orders sent to the kitchen yet.", lang),
+          confirmText: translateKey("ok", "OK", lang)
+        });
+        return;
+      }
       openOrderSummary("bill");
     }
 
-    function continueToPayment() {
+    function requestBillWithWaiter() {
+      closeOrderSummary();
+      const lang = getAppLang();
+      if (!guardActiveTableSession()) return;
+      const totalUSD = getConfirmedTotalUSD();
+      if (!getBillItems().length || totalUSD <= 0) {
+        showAppModal({
+          title: translateKey("myBill", "My bill", lang),
+          text: translateKey("emptyBill", "There are no orders sent to the kitchen yet.", lang),
+          confirmText: translateKey("ok", "OK", lang)
+        });
+        return;
+      }
+      sendBillRequest({
+        tableNumber: getCurrentTableNumber(),
+        totalUSD,
+        currencySnapshot: createOrderCurrencySnapshot(totalUSD),
+        language: lang
+      });
+      showAppModal({
+        title: translateKey("requestBill", "Solicitar conta", lang),
+        text: translateKey("billRequestedWaiter", "Sua conta foi solicitada ao garçom.", lang),
+        confirmText: translateKey("ok", "OK", lang)
+      });
+    }
+
+    function notifyWaiterAndShowModal() {
+      const lang = getAppLang();
+      if (!guardActiveTableSession()) return;
+      const totalUSD = getConfirmedTotalUSD();
+      sendWaiterCall({
+        tableNumber: getCurrentTableNumber(),
+        language: lang,
+        totalUSD,
+        currencySnapshot: createOrderCurrencySnapshot(totalUSD)
+      });
+      showAppModal({
+        title: translateKey("callWaiter", "Call waiter", lang),
+        text: translateKey("waiterCalled", "Waiter called.", lang),
+        confirmText: translateKey("ok", "OK", lang)
+      });
+    }
+
+    async function continueToPayment() {
       closeOrderSummary();
       const lang = getAppLang();
       const t = getTranslator(lang);
+      if (!guardActiveTableSession()) return;
       const totalUSD = getConfirmedTotalUSD();
-      const customer = getCustomer();
-
-      const earnedStamps = customer ? Math.floor(totalUSD / LOYALTY_VALUE_PER_STAMP_USD) : 0;
-      let completedCards = [];
-
-      if (customer && earnedStamps > 0) {
-        completedCards = applyLoyaltyStamps(earnedStamps).completedCards;
-        updateLoginChip();
+      if (!getBillItems().length || totalUSD <= 0) {
+        showAppModal({
+          title: translateKey("myBill", "My bill", lang),
+          text: translateKey("emptyBill", "There are no orders sent to the kitchen yet.", lang),
+          confirmText: translateKey("ok", "OK", lang)
+        });
+        return;
       }
+      const completedCards = applyPaidBillLoyaltyReward(totalUSD, currentTableSession?.token ? `client:${currentTableSession.token}` : "");
 
       if (totalUSD > 0) {
         confirmedOrder = [];
+        serverTableBill = { totalUSD: 0, items: [] };
+        await closeTableSessionOnApi(currentTableSession, { paid: true });
+        clearPersistedOrder(currentTableSession);
+        try {
+          localStorage.removeItem(CLIENT_TABLE_SESSION_KEY);
+        } catch {}
+        currentTableSession = null;
         updateOrderBar();
+        updateTableNumberDisplay();
       }
 
       if (completedCards.length) {
@@ -2737,8 +4339,7 @@ export function initClientApp() {
         text: earnedStamps > 0
           ? `${t.paymentRedirect} +${earnedStamps} ${t.stamps}. ${t.loyaltyTitle}: ${getVisibleLoyaltyStamps()}/10.`
           : t.paymentRedirect,
-        confirmText: t.ok,
-        hideActions: true
+        confirmText: t.ok
       });
     }
 
@@ -2935,17 +4536,79 @@ export function initClientApp() {
     }
 
     let renderLanguageReadyToken = 0;
+    let menuSyncSignature = "";
+
+    function getMenuSyncSignature() {
+      return JSON.stringify({
+        categories: adminMenuCategories.map(category => ({
+          id: category.id,
+          active: category.active !== false,
+          name: category.name,
+          color: category.color
+        })),
+        items: menuItems.map(item => ({
+          id: item.id,
+          category: item.category,
+          quantity: item.quantity ?? null,
+          available: item.available !== false,
+          priceUSD: item.priceUSD
+        }))
+      });
+    }
 
     async function renderWhenLanguageReady() {
       const token = ++renderLanguageReadyToken;
       const lang = getAppLang();
-      const ready = isLanguageReady(lang) && isMenuLanguageReady(lang);
-      if (!ready) showLanguageLoading(lang);
-      await ensureUiLanguageAssets(lang);
-      await ensureMenuLanguageAssets(lang);
+      await withTimeout(syncMenuFromApi(), 900);
+      await withTimeout(ensureUiLanguageAssets(lang), 500);
       if (token !== renderLanguageReadyToken || getAppLang() !== lang) return;
+      menuSyncSignature = getMenuSyncSignature();
       hideLanguageLoading();
       render();
+      document.documentElement.classList.remove("client-app-booting");
+      if (!isMenuLanguageReady(lang)) {
+        ensureMenuLanguageAssets(lang)
+          .then(() => {
+            if (token !== renderLanguageReadyToken || getAppLang() !== lang) return;
+            renderCategoryBar();
+            renderMenu();
+            setupCarouselAutoplay();
+            setupAudioFollowSwipe();
+            updateOrderBar();
+          })
+          .catch(() => {});
+      }
+    }
+
+    async function refreshMenuCatalogFromApi() {
+      const previousSignature = menuSyncSignature || getMenuSyncSignature();
+      const updated = await syncMenuFromApi();
+      if (!updated) return;
+      const nextSignature = getMenuSyncSignature();
+      if (nextSignature === previousSignature) return;
+      menuSyncSignature = nextSignature;
+      const lang = getAppLang();
+      if (!isMenuLanguageReady(lang)) {
+        ensureMenuLanguageAssets(lang)
+          .then(() => {
+            if (getAppLang() !== lang) return;
+            renderCategoryBar();
+            renderMenu();
+            setupCarouselAutoplay();
+            setupAudioFollowSwipe();
+            updateOrderBar();
+          })
+          .catch(() => {});
+      }
+      renderCategoryBar();
+      renderMenu();
+      setupCarouselAutoplay();
+      setupAudioFollowSwipe();
+      updateOrderBar();
+      if (orderSummaryOverlay.classList.contains("open")) {
+        if (hasActiveTableSession()) openOrderSummary(summaryMode);
+        else closeOrderSummary();
+      }
     }
 
     function render() {
@@ -2961,13 +4624,16 @@ export function initClientApp() {
       setupAudioFollowSwipe();
       updateOrderBar();
       updateLoginChip();
-      if (orderSummaryOverlay.classList.contains("open")) openOrderSummary(summaryMode);
+      if (orderSummaryOverlay.classList.contains("open")) {
+        if (hasActiveTableSession()) openOrderSummary(summaryMode);
+        else closeOrderSummary();
+      }
       if (loginOverlay.classList.contains("open")) renderLogin(loginOverlay.dataset.step || "welcome");
       if (rewardOverlay.classList.contains("open")) {
         const t = getTranslator(lang);
         rewardTitle.textContent = t.rewardTitleWin;
         rewardText.textContent = t.rewardWinText;
-        rewardCloseBtn.textContent = t.rewardClose;
+        if (rewardCloseBtn) rewardCloseBtn.textContent = t.rewardClose;
         rewardRedeemBtn.textContent = t.myRewards || t.rewardRedeem;
         rewardCodeBox.textContent = "";
       }
@@ -2980,19 +4646,23 @@ export function initClientApp() {
       addToOrder,
       changeQty,
       closeLogin,
-      confirmRewardRedemption,
       finishAdminLogin,
+      finishClientAccountLogin,
       finishClientLogin,
+      finishClientPasswordRecovery,
+      finishClientProfileUpdate,
       finishPasswordRecovery,
       goClientPassword,
       logoutCustomer,
       moveCarousel,
       moveCategoryRow,
+      openAdminBackoffice,
       openDishInfo,
       openYoutubeModal,
       renderWhenLanguageReady,
       renderLogin,
       saborarteResolveLocale: resolveLocale,
+      sendClientRecoveryCode,
       sendRecoveryCode,
       toggleDishAudio,
       toggleMenuVoiceAssistant
@@ -3002,9 +4672,6 @@ export function initClientApp() {
       if (!select || !list) return;
       select.classList.toggle("open");
       otherSelect?.classList.remove("open");
-      if (select.classList.contains("open")) {
-        setTimeout(() => list.querySelector(".country-filter-input")?.focus(), 30);
-      }
     }
 
     async function toggleForceEnglish(event) {
@@ -3041,9 +4708,45 @@ export function initClientApp() {
       }
     });
 
+    window.addEventListener("storage", event => {
+      if (![TABLE_TRANSFER_SESSION_KEY, CLIENT_TABLE_SESSION_KEY].includes(event.key)) return;
+      currentTableSession = resolveActiveTableSession(getStoredJson(CLIENT_TABLE_SESSION_KEY, currentTableSession));
+      updateTableNumberDisplay();
+      startTableHeartbeat();
+    });
+
+    window.addEventListener("focus", () => {
+      refreshMenuCatalogFromApi();
+    });
+
+    window.addEventListener("resize", scheduleCategoryCardTextEqualize, { passive: true });
+    window.addEventListener("orientationchange", scheduleCategoryCardTextEqualize, { passive: true });
+    document.fonts?.ready?.then(scheduleCategoryCardTextEqualize).catch(() => {});
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshMenuCatalogFromApi();
+    });
+
+    if (currentTableSession?.token) {
+      refreshTableTransferFromApi(currentTableSession).then(() => refreshServerTableBill(currentTableSession));
+      startTableHeartbeat();
+      window.setInterval(() => {
+        if (document.hidden) return;
+        refreshTableTransferFromApi(currentTableSession)
+          .then(() => refreshServerTableBill(currentTableSession))
+          .then(() => refreshMenuCatalogFromApi())
+          .then(() => syncServerRedeemedRewardTickets({ rerenderLoyalty: true }))
+          .then(() => sendTableHeartbeat(currentTableSession));
+      }, 7000);
+    } else {
+      window.setInterval(() => {
+        if (document.hidden) return;
+        syncServerRedeemedRewardTickets({ rerenderLoyalty: true });
+      }, 12000);
+    }
+
     document.querySelector("[data-i18n='callWaiter']").onclick = () => {
-      const lang = getAppLang();
-      showAppModal({ title: translateKey("callWaiter", "Call waiter", lang), text: translateKey("waiterCalled", "Waiter called.", lang), confirmText: translateKey("ok", "OK", lang), hideActions: true });
+      notifyWaiterAndShowModal();
     };
 
     document.querySelector("[data-i18n='payBill']").onclick = handlePayBill;
@@ -3073,12 +4776,18 @@ export function initClientApp() {
       await playMenuFromFirstDish();
     };
     if (bottomWaiterBtn) bottomWaiterBtn.onclick = () => {
-      const lang = getAppLang();
-      showAppModal({ title: translateKey("callWaiter", "Call waiter", lang), text: translateKey("waiterCalled", "Waiter called.", lang), confirmText: translateKey("ok", "OK", lang), hideActions: true });
+      notifyWaiterAndShowModal();
     };
-    if (bottomPayBtn) bottomPayBtn.onclick = handlePayBill;
+    if (bottomPayBtn) bottomPayBtn.onclick = () => {
+      runBottomSphereAction(bottomPayBtn, handlePayBill, bottomPayBtn.classList.contains("is-active"));
+    };
     if (bottomRewardsBtn) bottomRewardsBtn.onclick = () => {
-      openLogin(getCustomer() ? "loyalty" : "welcome");
+      suppressNoTableWarning(1200);
+      runBottomSphereAction(
+        bottomRewardsBtn,
+        () => openLogin(getCustomer() ? "loyalty" : "welcome"),
+        bottomRewardsBtn.classList.contains("has-reward")
+      );
     };
 
     document.addEventListener("click", event => {
@@ -3088,19 +4797,28 @@ export function initClientApp() {
     });
 
     backToTop.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
-    finishOrderBtn.onclick = () => openOrderSummary("cart");
+    finishOrderBtn.onclick = () => {
+      runBottomSphereAction(finishOrderBtn, () => openOrderSummary("cart"), finishOrderBtn.classList.contains("is-active"));
+    };
     billChip.onclick = () => openOrderSummary("bill");
     clearOrderBtn.onclick = clearOrder;
+    if (closeSummaryBtn) closeSummaryBtn.onclick = closeOrderSummary;
     confirmOrderBtn.onclick = confirmOrder;
-    summaryWaiterBtn.onclick = () => {
-      const lang = getAppLang();
+    if (summaryOkBtn) summaryOkBtn.onclick = () => {
+      if (summaryMode === "bill") {
+        requestBillWithWaiter();
+        return;
+      }
       closeOrderSummary();
-      showAppModal({ title: translateKey("callWaiter", "Call waiter", lang), text: translateKey("waiterCalled", "Waiter called.", lang), confirmText: translateKey("ok", "OK", lang), hideActions: true });
+    };
+    summaryWaiterBtn.onclick = () => {
+      closeOrderSummary();
+      notifyWaiterAndShowModal();
     };
     summaryPayBtn.onclick = continueToPayment;
-    rewardCloseBtn.onclick = closeRewardModal;
+    if (rewardCloseBtn) rewardCloseBtn.onclick = closeRewardModal;
     if (rewardXBtn) rewardXBtn.onclick = closeRewardModal;
-    rewardRedeemBtn.onclick = () => { closeRewardModal(); openLogin("loyalty"); };
+    rewardRedeemBtn.onclick = () => { suppressNoTableWarning(1200); closeRewardModal(); openLogin("loyalty"); };
     rewardOverlay.onclick = event => { if (event.target === rewardOverlay) closeRewardModal(); };
 
     orderSummaryOverlay.onclick = event => {
@@ -3110,6 +4828,7 @@ export function initClientApp() {
     appModalOverlay.onclick = event => {
       if (event.target === appModalOverlay) closeAppModal();
     };
+    if (appModalClose) appModalClose.onclick = closeAppModal;
 
     youtubeModalClose.onclick = closeYoutubeModal;
     youtubeModalOverlay.onclick = event => {
@@ -3117,30 +4836,37 @@ export function initClientApp() {
     };
 
     loginBtn.onclick = () => openLogin("welcome");
-    loginClose.onclick = closeLogin;
-    loginOverlay.onclick = event => { if (event.target === loginOverlay) closeLogin(); };
+    loginClose.onclick = closeOrBackLogin;
+    loginOverlay.onclick = event => { if (event.target === loginOverlay) closeOrBackLogin(); };
 
     window.addEventListener("scroll", updatePopupState);
+    window.addEventListener("focus", refreshRestaurantSettings);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshRestaurantSettings();
+    });
+    window.setInterval(refreshRestaurantSettings, 30000);
     setupAudioFollowViewport();
     setupSiteIntro();
 
     updatePopupState();
 
-    renderWhenLanguageReady().then(() => {
+    Promise.allSettled([loadRestaurantSettings(), loadRates(), detectCountryFromConnection()]).then(async () => {
+      await renderWhenLanguageReady();
       showScannedRewardFromUrl();
-      if (!new URLSearchParams(window.location.search).get("rewardCode") && !sessionStorage.getItem("saborarteLoginSeen") && !getCustomer()) {
+      if (!new URLSearchParams(window.location.search).get("rewardCode") && !getCustomer()) {
         sessionStorage.setItem("saborarteLoginSeen", "1");
         const openFirstVisit = () => setTimeout(() => openLogin("firstVisit"), 650);
-        if (document.body.classList.contains("intro-active")) {
+        const introStillPresent = Boolean(
+          siteIntroOverlay &&
+          document.body.contains(siteIntroOverlay) &&
+          siteIntroOverlay.dataset.closing !== "1"
+        );
+        if (introStillPresent || window.__saborarteIntroActive || document.body.classList.contains("intro-active")) {
           window.addEventListener("saborarte:intro-closed", openFirstVisit, { once: true });
         } else {
           openFirstVisit();
         }
       }
-    });
-
-    Promise.allSettled([loadRates(), detectCountryFromConnection()]).then(async () => {
-      await renderWhenLanguageReady();
     });
 
     /* botão flutuante de microfone removido: comandos ficam na barra inferior */

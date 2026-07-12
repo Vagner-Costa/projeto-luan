@@ -1,5 +1,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  touch-action: pan-x pan-y;
+}
 body {
   margin: 0;
   min-height: 100vh;
@@ -9,6 +12,112 @@ body {
     radial-gradient(circle at 88% 16%, rgba(118, 77, 34, .18), transparent 36%),
     #050504;
   color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-x pan-y;
+}
+
+html.orientation-blocked,
+body.orientation-blocked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+#esfera-orientation-lock {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--esfera-vw, 100vw);
+  height: var(--esfera-vh, 100vh);
+  min-height: 100dvh;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(193, 138, 44, .18), transparent 32%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.026) 0 1px, transparent 1px 12px),
+    #050504;
+  color: var(--text);
+}
+
+html:not(.orientation-blocked) #esfera-orientation-lock {
+  display: none;
+}
+
+.orientation-lock-card {
+  width: min(420px, calc(var(--esfera-vw, 100vw) - 42px));
+  max-height: calc(var(--esfera-vh, 100vh) - 42px);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 26px 22px;
+  border: 1px solid rgba(193, 138, 44, .82);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(215,168,79,.13), transparent 42%),
+    linear-gradient(135deg, rgba(255,255,255,.025) 0 1px, transparent 1px 13px),
+    linear-gradient(180deg, rgba(28,26,22,.985), rgba(7,7,6,.99));
+  box-shadow:
+    0 28px 72px rgba(0,0,0,.78),
+    inset 0 1px 0 rgba(255,255,255,.06);
+  text-align: center;
+}
+
+.orientation-lock-card strong {
+  color: var(--gold-soft);
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 7vw, 42px);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.orientation-lock-card span {
+  max-width: 280px;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.orientation-lock-phone {
+  width: 50px;
+  height: 78px;
+  border: 2px solid rgba(193, 138, 44, .92);
+  border-radius: 15px;
+  position: relative;
+  box-shadow: 0 0 22px rgba(193,138,44,.28);
+  animation: orientationPhoneTilt 1.6s ease-in-out infinite;
+}
+
+.orientation-lock-phone::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgba(255,230,170,.78);
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+
+@keyframes orientationPhoneTilt {
+  0%, 100% { transform: rotate(90deg); }
+  45% { transform: rotate(0deg); }
+}
+
+.is-performance-paused,
+.is-performance-paused::before,
+.is-performance-paused::after,
+.is-performance-paused *,
+.is-performance-paused *::before,
+.is-performance-paused *::after,
+.animations-page-hidden *,
+.animations-page-hidden *::before,
+.animations-page-hidden *::after {
+  animation-play-state: paused !important;
 }
 button, input, textarea { font: inherit; }
 button {
@@ -17,6 +126,9 @@ button {
   color: inherit;
 }
 textarea, input {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
   width: 100%;
   color: var(--text);
   background: rgba(255, 255, 255, .065);
@@ -45,8 +157,9 @@ svg {
   overflow-x: hidden;
   display: flow-root;
   background:
-    linear-gradient(180deg, rgba(0,0,0,.12), rgba(7,8,6,.92) 360px),
-    url("https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=900&q=80") top center / cover fixed,
+    radial-gradient(circle at 18% 0%, rgba(215,168,79,.10), transparent 28%),
+    linear-gradient(180deg, rgba(28,29,28,.92), rgba(7,8,6,.98) 360px),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.026) 0 1px, transparent 1px 12px),
     var(--bg);
   box-shadow: 0 0 60px rgba(0,0,0,.65);
 }
@@ -63,4 +176,8 @@ svg {
     repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 1px, transparent 1px 12px);
 }
 header, .top-menu, main, .bottom-action-bar, .back-to-top { position: relative; z-index: 1; }
-.popup-open { overflow: hidden; }
+html.popup-open,
+body.popup-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
